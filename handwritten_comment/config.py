@@ -10,7 +10,9 @@ FONTS_DIR = PROJECT_ROOT / "fonts"
 ASSETS_DIR = PROJECT_ROOT / "assets"
 PAPERS_DIR = ASSETS_DIR / "papers"
 
-DEFAULT_FONT_PATH = FONTS_DIR / "YShiWrittenSC-Regular.ttf"
+DEFAULT_FONT_PATH = FONTS_DIR / "JasonHandwriting2-Regular.ttf"
+if not DEFAULT_FONT_PATH.is_file():
+    DEFAULT_FONT_PATH = FONTS_DIR / "YShiWrittenSC-Regular.ttf"
 DEFAULT_PAPER_PATH = ASSETS_DIR / "ruled-paper.png"
 
 WrapMode = Literal["wrap", "manual"]
@@ -76,11 +78,12 @@ DEFAULT_MANUSCRIPT_GRID = GridGeometry(
 )
 
 FONT_PRESETS: dict[str, FontPreset] = {
-    "yshi": FontPreset("yshi", "悠然小楷", "清秀工整硬笔", "YShiWrittenSC-Regular.ttf"),
-    "wenkai": FontPreset("wenkai", "霞鹜文楷", "温润书卷正楷", "LXGWWenKai-Regular.ttf"),
-    "longcang": FontPreset("longcang", "龙藏手书", "随性日常笔记", "LongCang-Regular.ttf"),
-    "mashanzheng": FontPreset("mashanzheng", "马善政楷", "苍劲教师批阅", "MaShanZheng-Regular.ttf"),
-    "zhimangxing": FontPreset("zhimangxing", "志莽行书", "潇洒连笔行书", "ZhiMangXing-Regular.ttf"),
+    "jason2": FontPreset("jason2", "清松二号", "清朗0.5中性笔", "JasonHandwriting2-Regular.ttf"),
+    "jason7": FontPreset("jason7", "清松七号", "隽秀学霸笔记", "JasonHandwriting7p-Regular.ttf"),
+    "jason8": FontPreset("jason8", "清松八号", "潇洒钢笔连笔", "JasonHandwriting8p-Regular.ttf"),
+    "jason1": FontPreset("jason1", "清松一号", "温润日常圆珠", "JasonHandwriting1-Regular.ttf"),
+    "yshi": FontPreset("yshi", "悠然小楷", "纤细针管硬笔", "YShiWrittenSC-Regular.ttf"),
+    "wenkai": FontPreset("wenkai", "霞鹜文楷", "端庄书卷正楷", "LXGWWenKai-Regular.ttf"),
 }
 
 PAPER_PRESETS: dict[str, PaperPreset] = {

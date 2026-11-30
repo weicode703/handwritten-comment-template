@@ -802,17 +802,17 @@
       <div class="control-block">
         <div class="control-head">
           <span class="control-label">行气抖动幅度 (Jitter)</span>
-          <span class="control-val" id="jitterVal">0.95</span>
+          <span class="control-val" id="jitterVal">0.80</span>
         </div>
-        <input type="range" class="studio-range" id="jitterValInput" min="0" max="2.5" step="0.05" value="0.95" oninput="onSliderChange('jitterValInput','jitterVal','')" />
+        <input type="range" class="studio-range" id="jitterValInput" min="0" max="2.5" step="0.05" value="0.80" oninput="onSliderChange('jitterValInput','jitterVal','')" />
       </div>
 
       <div class="control-block">
         <div class="control-head">
           <span class="control-label">同字异形形变 (Mesh Warp)</span>
-          <span class="control-val" id="warpVal">0.95</span>
+          <span class="control-val" id="warpVal">0.65</span>
         </div>
-        <input type="range" class="studio-range" id="warpValInput" min="0" max="2.2" step="0.05" value="0.95" oninput="onSliderChange('warpValInput','warpVal','')" />
+        <input type="range" class="studio-range" id="warpValInput" min="0" max="2.2" step="0.05" value="0.65" oninput="onSliderChange('warpValInput','warpVal','')" />
       </div>
 
       <div class="prop-grid-2">
@@ -838,7 +838,7 @@
 const DEMO_COMMENT = "老师善于运用AI赋能课堂教学创新，组织小组讨论和翻转课堂，鼓励我们主动思考与合作学习。\n老师注重培养数据思维，善于启发我们发现问题、分析问题。平时老师亲切耐心，愿意和我们交流，是一位认真负责、深受本科生喜爱的好老师。";
 
 let workspaceMode = 'single';
-let selectedFontPreset = 'wenkai';
+let selectedFontPreset = 'jason2';
 let uploadedFontB64 = null;
 let uploadedFontName = '';
 let selectedPaperPreset = 'red-academy';

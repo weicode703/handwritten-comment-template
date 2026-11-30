@@ -12,12 +12,14 @@ TALL_COMPACT_PUNCTUATION = set("！？")
 
 
 def compact_scale_for(ch: str) -> float:
+    if ch == "。":
+        return 0.85
     if ch in LOWER_COMPACT_PUNCTUATION:
-        return 0.64
-    if ch in TALL_COMPACT_PUNCTUATION:
-        return 0.80
-    if ch in COMPACT_PUNCTUATION:
         return 0.72
+    if ch in TALL_COMPACT_PUNCTUATION:
+        return 0.84
+    if ch in COMPACT_PUNCTUATION:
+        return 0.76
     return 1.0
 
 
@@ -44,8 +46,13 @@ def measure_char(
     font: ImageFont.FreeTypeFont,
     compact_font: ImageFont.FreeTypeFont,
 ) -> float:
-    target_font = compact_font if ch in COMPACT_PUNCTUATION else font
-    return float(target_font.getlength(ch))
+    if ch in COMPACT_PUNCTUATION:
+        bbox = compact_font.getbbox(ch)
+        if bbox is not None:
+            ink_w = max(2.0, float(bbox[2] - bbox[0]))
+            return max(font.size * 0.46, ink_w + font.size * 0.22)
+        return float(compact_font.getlength(ch))
+    return float(font.getlength(ch))
 
 
 def measure_text(

@@ -72,8 +72,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--font-preset",
         choices=tuple(FONT_PRESETS.keys()),
-        default="yshi",
-        help="Built-in open-source handwriting font preset (default: yshi)",
+        default="jason2",
+        help="Built-in open-source handwriting font preset (default: jason2)",
     )
     parser.add_argument(
         "--output",
@@ -221,7 +221,7 @@ def config_from_args(args: argparse.Namespace) -> RenderConfig:
     paper_preset = PAPER_PRESETS.get(paper_preset_key)
     paper_path = Path(args.paper) if args.paper is not None else (paper_preset.path if paper_preset else DEFAULT_PAPER_PATH)
 
-    font_preset_key = getattr(args, "font_preset", "yshi")
+    font_preset_key = getattr(args, "font_preset", "jason2")
     font_preset = FONT_PRESETS.get(font_preset_key)
     font_path = Path(args.font) if args.font is not None else (font_preset.path if font_preset else DEFAULT_FONT_PATH)
 

@@ -67,7 +67,7 @@ def _build_config_and_paper(payload: dict) -> tuple[RenderConfig, Image.Image]:
             grid_val = paper_preset.grid
 
     font_b64 = payload.get("font_base64")
-    font_preset_key = str(payload.get("font_preset") or "yshi")
+    font_preset_key = str(payload.get("font_preset") or "jason2")
     if font_b64:
         font_path = _resolve_uploaded_font(font_b64)
     else:

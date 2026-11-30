@@ -41,25 +41,51 @@ def compute_reference_bottom(font: ImageFont.FreeTypeFont) -> int:
     return int(bbox[3])
 
 
+def compute_compact_punct_offset(
+    ch: str,
+    cfont: ImageFont.FreeTypeFont,
+    ref_top: int,
+    ref_bottom: int,
+) -> tuple[float, float]:
+    """Compute (dx, dy) relative to line (x, y) so CJK punctuation sits at Mainland lower-left baseline regardless of font origin."""
+    pb = cfont.getbbox(ch)
+    if pb is None:
+        return (0.0, (ref_bottom - ref_top) * 0.35)
+    px0, py0, _px1, py1 = pb
+    dx = -float(px0) + max(1.5, cfont.size * 0.14)
+    if ch in LOWER_COMPACT_PUNCTUATION:
+        # Anchor comma/period/enumeration-comma right onto the CJK character bottom baseline
+        tail = 1.5 if ch == "，" else -0.5
+        dy = float(ref_bottom) - float(py1) + tail
+    elif ch in TALL_COMPACT_PUNCTUATION:
+        dy = float(ref_bottom) - float(py1) - 0.5
+    else:
+        # Colon & semicolon centered in lower-middle half of character height
+        target_mid = ref_top + (ref_bottom - ref_top) * 0.62
+        dy = target_mid - (py0 + py1) / 2.0
+    return (dx, dy)
+
+
 def _clamp_byte(val: float) -> int:
     return max(0, min(255, int(round(val))))
 
 
 def _warp_glyph_stamp(stamp: Image.Image, warp_strength: float, rng: random.Random) -> Image.Image:
-    """Apply smooth 3x3 piecewise-bilinear elastic mesh deformation so repeated characters never look identical."""
-    if warp_strength <= 0.04:
+    """Apply subtle 3x3 elastic mesh variation so repeated characters differ organically without bending straight strokes."""
+    if warp_strength <= 0.05:
         return stamp
 
     w, h = stamp.size
-    # Subdivide into 3x3 grid (4x4 = 16 control vertices); outer boundary stays fixed to prevent clipping
     xs = [0.0, w / 3.0, (2.0 * w) / 3.0, float(w)]
     ys = [0.0, h / 3.0, (2.0 * h) / 3.0, float(h)]
 
-    # Subtle global stroke shear + aspect squeeze/stretch for organic calligraphic variation
-    shear_x = rng.gauss(0.0, 0.042 * warp_strength)
-    aspect_x = 1.0 + rng.uniform(-0.045, 0.045) * min(warp_strength, 1.8)
-    max_disp = min(w, h) * 0.075 * min(warp_strength, 2.0)
-    sigma = min(w, h) * 0.036 * warp_strength
+    eff = min(warp_strength, 1.8)
+    # Keep shear & aspect subtle so strokes stay crisp and structurally sound, never rubbery
+    shear_x = rng.gauss(0.0, 0.016 * eff)
+    aspect_x = 1.0 + rng.uniform(-0.024, 0.024) * eff
+    aspect_y = 1.0 + rng.uniform(-0.020, 0.020) * eff
+    max_disp = min(w, h) * 0.028 * eff
+    sigma = min(w, h) * 0.013 * eff
 
     cx, cy = w / 2.0, h / 2.0
     src_grid: list[list[tuple[float, float]]] = []
@@ -71,7 +97,7 @@ def _warp_glyph_stamp(stamp: Image.Image, warp_strength: float, rng: random.Rand
                 dx = max(-max_disp, min(max_disp, rng.gauss(0.0, sigma)))
                 dy = max(-max_disp, min(max_disp, rng.gauss(0.0, sigma)))
                 sx = cx + (bx - cx) * aspect_x + (by - cy) * shear_x + dx
-                sy = by + dy
+                sy = cy + (by - cy) * aspect_y + dy
                 row_pts.append((sx, sy))
             else:
                 row_pts.append((bx, by))
@@ -136,17 +162,13 @@ def _draw_line_crisp(
     rgba_fill = (*config.ink, 250)
     x = start_x
     font_path_str = str(config.font_path.resolve())
+    ref_bbox = font.getbbox(REFERENCE_GLYPHS)
+    ref_top, ref_bottom = int(ref_bbox[1]), int(ref_bbox[3])
     for idx, (ch, w) in enumerate(zip(text, widths)):
         if ch in COMPACT_PUNCTUATION:
             cfont = get_cached_font(font_path_str, max(8, round(config.font_size * compact_scale_for(ch))))
-            if ch in LOWER_COMPACT_PUNCTUATION:
-                ratio = 0.36
-            elif ch in TALL_COMPACT_PUNCTUATION:
-                ratio = 0.12
-            else:
-                ratio = 0.20
-            py = y + round(config.font_size * ratio)
-            draw.text((round(x), py), ch, font=cfont, fill=rgba_fill)
+            pdx, pdy = compute_compact_punct_offset(ch, cfont, ref_top, ref_bottom)
+            draw.text((round(x + pdx), round(y + pdy)), ch, font=cfont, fill=rgba_fill)
         else:
             draw.text((round(x), y), ch, font=font, fill=rgba_fill)
         x += w
@@ -166,16 +188,25 @@ def _stamp_single_glyph_2x(
     *,
     is_ascii: bool = False,
     enable_warp: bool = True,
+    angle_override: float | None = None,
 ) -> None:
     jitter = config.jitter
-    warp_amt = config.effective_stroke_warp if (enable_warp and not is_ascii) else (config.effective_stroke_warp * 0.35 if enable_warp else 0.0)
-    scale_cap = min(max(jitter, 0.25), 2.2)
-    size_factor = 1.0 + rng.uniform(-0.04, 0.04) * (scale_cap * (0.5 if is_ascii else 1.0)) if jitter > 0 else 1.0
+    warp_amt = (
+        config.effective_stroke_warp
+        if (enable_warp and not is_ascii)
+        else (config.effective_stroke_warp * 0.25 if enable_warp else 0.0)
+    )
+    scale_cap = min(max(jitter, 0.20), 1.8)
+    size_factor = (
+        1.0 + rng.uniform(-0.022, 0.022) * (scale_cap * (0.45 if is_ascii else 1.0))
+        if jitter > 0
+        else 1.0
+    )
     sz_2x = max(12, int(round(base_size * 2.0 * size_factor)))
     glyph_font_2x = get_cached_font(font_path_str, sz_2x)
 
-    tone_shift = rng.gauss(0.0, 5.5 * jitter) if jitter > 0 else 0.0
-    alpha = _clamp_byte(246.0 - abs(rng.gauss(0.0, 10.0 * jitter))) if jitter > 0 else 250
+    tone_shift = rng.gauss(0.0, 4.0 * jitter) if jitter > 0 else 0.0
+    alpha = _clamp_byte(248.0 - abs(rng.gauss(0.0, 7.5 * jitter))) if jitter > 0 else 250
     char_fill = (
         _clamp_byte(config.ink[0] + tone_shift),
         _clamp_byte(config.ink[1] + tone_shift),
@@ -190,13 +221,16 @@ def _stamp_single_glyph_2x(
     origin = pad_2x // 2
     sdraw.text((origin, origin), ch, font=glyph_font_2x, fill=char_fill)
 
-    if warp_amt > 0.04:
+    if warp_amt > 0.05:
         stamp = _warp_glyph_stamp(stamp, warp_amt, rng)
 
     if jitter > 0.02:
-        angle_sigma = 0.85 * jitter if is_ascii else 1.30 * jitter
-        angle = max(-4.5, min(4.5, rng.gauss(0.0, angle_sigma)))
-        if abs(angle) >= 0.12:
+        if angle_override is not None:
+            angle = angle_override
+        else:
+            angle_sigma = 0.35 * jitter if is_ascii else 0.55 * jitter
+            angle = max(-2.0, min(2.0, rng.gauss(0.0, angle_sigma)))
+        if abs(angle) >= 0.10:
             bbox = stamp.getbbox()
             center = (
                 ((bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0)
@@ -257,9 +291,15 @@ def _draw_line_realistic(
             extra = rng.uniform(-0.2, 0.4) * jitter
 
     wave_phase = rng.uniform(0.0, math.tau)
-    wave_amp = 0.75 * jitter
-    line_slant = rng.gauss(0.0, 0.0025 * jitter)
+    wave_amp = 0.50 * jitter
+    line_slant = rng.gauss(0.0, 0.0016 * jitter)
+    # Consistent writer hand-posture lean across the line (prevents drunken opposite-tilting neighbors)
+    posture_lean = rng.uniform(-0.75, 0.55) * min(jitter, 1.3)
+    corr_dy = 0.0
+    corr_angle = posture_lean
 
+    ref_bbox = font.getbbox(REFERENCE_GLYPHS)
+    ref_top, ref_bottom = int(ref_bbox[1]), int(ref_bbox[3])
     x = start_x
     for idx, (ch, w) in enumerate(zip(text, widths)):
         if not ch.isspace():
@@ -272,40 +312,43 @@ def _draw_line_realistic(
             in_ascii_run = is_ascii_word_char(ch)
 
             progress = (x - left) / max(1.0, paper_layout.text_width)
-            wrist_dy = wave_amp * math.sin(wave_phase + progress * math.pi * 1.6) + (
+            wrist_dy = wave_amp * math.sin(wave_phase + progress * math.pi * 1.4) + (
                 (x - left) * line_slant
             )
-            dx_sigma = 0.20 * jitter if in_ascii_run else 0.60 * jitter
+            corr_dy = 0.55 * corr_dy + rng.gauss(0.0, 0.28 * jitter)
+            corr_angle = 0.55 * corr_angle + 0.45 * posture_lean + rng.gauss(0.0, 0.42 * jitter)
+            clamped_angle = max(-2.0, min(2.0, corr_angle * (0.5 if in_ascii_run else 1.0)))
+
+            dx_sigma = 0.12 * jitter if in_ascii_run else 0.24 * jitter
             char_dx = rng.gauss(0.0, dx_sigma)
-            char_dy = rng.gauss(0.0, 0.70 * jitter) + wrist_dy
+            char_dy = corr_dy + wrist_dy
 
             if is_compact:
-                if ch in LOWER_COMPACT_PUNCTUATION:
-                    ratio = 0.36
-                elif ch in TALL_COMPACT_PUNCTUATION:
-                    ratio = 0.12
-                else:
-                    ratio = 0.20
-                base_y = y + config.font_size * ratio
+                cfont = get_cached_font(font_path_str, base_sz)
+                pdx, pdy = compute_compact_punct_offset(ch, cfont, ref_top, ref_bottom)
+                draw_x = x + pdx + char_dx * 0.5
+                draw_y = y + pdy + char_dy * 0.5
             else:
-                base_y = float(y)
+                draw_x = x + char_dx
+                draw_y = float(y) + char_dy
 
             _stamp_single_glyph_2x(
                 canvas_2x,
                 ch,
-                x + char_dx,
-                base_y + char_dy,
+                draw_x,
+                draw_y,
                 font_path_str,
                 base_sz,
                 config,
                 rng,
                 is_ascii=in_ascii_run,
                 enable_warp=not is_compact,
+                angle_override=clamped_angle,
             )
 
         x += w
         if idx < len(text) - 1 and can_insert_gap(ch, text[idx + 1]):
-            x += extra + rng.gauss(0.0, 0.35 * jitter)
+            x += extra + rng.gauss(0.0, 0.16 * jitter)
 
 
 def _render_grid_page(
@@ -340,12 +383,11 @@ def _render_grid_page(
 
         if len(txt) == 1 and txt in COMPACT_PUNCTUATION:
             p_sz = max(9, round(cell_font_sz * compact_scale_for(txt)))
-            if txt in LOWER_COMPACT_PUNCTUATION:
-                px = cx0 + grid.cell_w * 0.18 + rng.gauss(0.0, 0.40 * jitter)
-                py = cy0 + grid.cell_h * 0.30 - config.baseline_adjust + rng.gauss(0.0, 0.40 * jitter)
-            else:
-                px = cx0 + (grid.cell_w - p_sz * 0.7) * 0.42 + rng.gauss(0.0, 0.45 * jitter)
-                py = cy0 + (grid.cell_h - glyph_h) * 0.5 - top_offset * 0.5 - config.baseline_adjust
+            cfont = get_cached_font(font_path_str, p_sz)
+            pdx, pdy = compute_compact_punct_offset(txt, cfont, top_offset, int(ref_bbox[3]))
+            base_cell_y = cy0 + (grid.cell_h - glyph_h) / 2.0 - top_offset - config.baseline_adjust
+            px = cx0 + 3.0 + pdx + rng.gauss(0.0, 0.35 * jitter)
+            py = base_cell_y + pdy + rng.gauss(0.0, 0.35 * jitter)
             _stamp_single_glyph_2x(
                 canvas_2x, txt, px, py, font_path_str, p_sz, config, rng, enable_warp=False
             )
