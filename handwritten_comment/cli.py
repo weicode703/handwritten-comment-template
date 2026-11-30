@@ -136,6 +136,24 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Handwriting realism perturbation level (0.0 = mechanical, 1.0 = natural neat, 1.8 = casual)",
     )
     parser.add_argument(
+        "--stroke-warp",
+        type=float,
+        default=None,
+        help="Per-glyph 3x3 elastic mesh warp strength to prevent identical repeated glyphs (default: auto from --jitter)",
+    )
+    parser.add_argument(
+        "--photo-scene",
+        choices=("none", "sunlit", "wood", "linen"),
+        default="none",
+        help="Simulate smartphone overhead photo on a desk ('none', 'sunlit', 'wood', 'linen')",
+    )
+    parser.add_argument(
+        "--photo-strength",
+        type=float,
+        default=1.0,
+        help="Intensity of camera perspective, shadows, lighting, and sensor grain (default: 1.0)",
+    )
+    parser.add_argument(
         "--ragged-right",
         type=float,
         default=0.0,
@@ -209,11 +227,13 @@ def config_from_args(args: argparse.Namespace) -> RenderConfig:
 
     left_val = args.left
     right_val = args.right
+    grid_val = None
     if args.paper is None and paper_preset is not None:
         if left_val is None and paper_preset.default_left is not None:
             left_val = paper_preset.default_left
         if right_val is None and paper_preset.default_right is not None:
             right_val = paper_preset.default_right
+        grid_val = paper_preset.grid
 
     return RenderConfig(
         paper=paper_path,
@@ -221,6 +241,7 @@ def config_from_args(args: argparse.Namespace) -> RenderConfig:
         rules=rules,
         left=left_val,
         right=right_val,
+        grid=grid_val,
         margin_padding=args.margin_padding,
         first_line_indent=args.first_line_indent,
         font_size=args.font_size,
@@ -233,7 +254,10 @@ def config_from_args(args: argparse.Namespace) -> RenderConfig:
         preserve_blank_lines=args.preserve_blank_lines,
         force_justify_last=args.force_justify_last,
         jitter=args.jitter,
+        stroke_warp=getattr(args, "stroke_warp", None),
         ragged_right=args.ragged_right,
+        photo_scene=getattr(args, "photo_scene", "none"),
+        photo_strength=getattr(args, "photo_strength", 1.0),
         seed=args.seed,
         header=args.header,
         signature=args.signature,

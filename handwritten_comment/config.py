@@ -15,6 +15,24 @@ DEFAULT_PAPER_PATH = ASSETS_DIR / "ruled-paper.png"
 
 WrapMode = Literal["wrap", "manual"]
 AlignMode = Literal["center", "rule"]
+PhotoScene = Literal["none", "sunlit", "wood", "linen"]
+
+
+@dataclass(frozen=True, slots=True)
+class GridGeometry:
+    """Geometry for squared manuscript paper (方格原稿纸)."""
+
+    cols: int
+    rows: int
+    x0: int
+    y0: int
+    cell_w: int
+    cell_h: int
+    row_gap: int
+
+    @property
+    def row_pitch(self) -> int:
+        return self.cell_h + self.row_gap
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,13 +55,25 @@ class PaperPreset:
     rel_path: str
     swatch_bg: str
     swatch_line: str
+    kind: Literal["ruled", "grid"] = "ruled"
     default_left: int | None = None
     default_right: int | None = None
+    grid: GridGeometry | None = None
 
     @property
     def path(self) -> Path:
         return PROJECT_ROOT / self.rel_path
 
+
+DEFAULT_MANUSCRIPT_GRID = GridGeometry(
+    cols=18,
+    rows=13,
+    x0=46,
+    y0=52,
+    cell_w=28,
+    cell_h=28,
+    row_gap=15,
+)
 
 FONT_PRESETS: dict[str, FontPreset] = {
     "yshi": FontPreset("yshi", "悠然小楷", "清秀工整硬笔", "YShiWrittenSC-Regular.ttf"),
@@ -88,10 +118,30 @@ PAPER_PRESETS: dict[str, PaperPreset] = {
         default_left=78,
         default_right=562,
     ),
+    "grid-green": PaperPreset(
+        "grid-green",
+        "绿格稿纸",
+        "经典原稿方格纸",
+        "assets/papers/grid-green.png",
+        "#f9fbf7",
+        "#4d9164",
+        kind="grid",
+        grid=DEFAULT_MANUSCRIPT_GRID,
+    ),
+    "grid-red": PaperPreset(
+        "grid-red",
+        "红格作文",
+        "朱丝栏方格信笺",
+        "assets/papers/grid-red.png",
+        "#fcf8ef",
+        "#c65848",
+        kind="grid",
+        grid=DEFAULT_MANUSCRIPT_GRID,
+    ),
     "bamboo-green": PaperPreset(
         "bamboo-green",
         "竹青护眼",
-        "豆绿细框手账笺",
+        "豆绿折角手账笺",
         "assets/papers/bamboo-green.png",
         "#eff5ed",
         "#8eac8c",
@@ -123,6 +173,17 @@ def available_paper_presets() -> list[PaperPreset]:
     return [p for p in PAPER_PRESETS.values() if p.path.is_file()]
 
 
+def infer_preset_grid_for_path(paper_path: Path) -> GridGeometry | None:
+    try:
+        resolved = paper_path.resolve()
+    except OSError:
+        return None
+    for p in PAPER_PRESETS.values():
+        if p.grid is not None and p.path.resolve() == resolved:
+            return p.grid
+    return None
+
+
 @dataclass(slots=True)
 class PaperLayout:
     """Detected or user-configured ruled paper geometry."""
@@ -133,13 +194,18 @@ class PaperLayout:
     left: int
     right: int
     auto_detected: bool = False
+    grid: GridGeometry | None = None
 
     @property
     def band_count(self) -> int:
+        if self.grid is not None:
+            return self.grid.rows
         return max(0, len(self.rules) - 1)
 
     @property
     def text_width(self) -> int:
+        if self.grid is not None:
+            return self.grid.cols * self.grid.cell_w
         return self.right - self.left
 
 
@@ -152,6 +218,7 @@ class RenderConfig:
     rules: list[int] | None = None
     left: int | None = None
     right: int | None = None
+    grid: GridGeometry | None = None
     margin_padding: int = 10
     first_line_indent: int = 48
     font_size: int = 24
@@ -164,13 +231,24 @@ class RenderConfig:
     preserve_blank_lines: bool = False
     force_justify_last: bool = False
     jitter: float = 0.0
+    stroke_warp: float | None = None     # None = auto-scale with jitter; 0.0..2.5 = explicit per-glyph elastic warp
     ragged_right: float = 0.0
+    photo_scene: PhotoScene = "none"     # "none" | "sunlit" | "wood" | "linen"
+    photo_strength: float = 1.0          # 0.2..2.0 camera perspective + lighting intensity
     seed: int | None = 42
     header: str | None = None
     signature: str | None = None
     date: str | None = None
     paginate: bool = True
     debug_layout: bool = False
+
+    @property
+    def effective_stroke_warp(self) -> float:
+        if self.stroke_warp is not None:
+            return max(0.0, min(2.5, self.stroke_warp))
+        if self.jitter <= 0.0:
+            return 0.0
+        return min(1.5, self.jitter * 0.90)
 
     def validate(self) -> None:
         if not self.paper.is_file():
@@ -183,6 +261,10 @@ class RenderConfig:
             raise ValueError(f"首行缩进不能为负数，当前为 {self.first_line_indent}")
         if self.jitter < 0 or self.jitter > 5.0:
             raise ValueError(f"手写微扰范围需在 0.0..5.0 之间，当前为 {self.jitter}")
+        if self.stroke_warp is not None and (self.stroke_warp < 0 or self.stroke_warp > 3.0):
+            raise ValueError(f"笔画异形强度需在 0.0..3.0 之间，当前为 {self.stroke_warp}")
+        if self.photo_strength < 0.0 or self.photo_strength > 3.0:
+            raise ValueError(f"实拍滤镜强度需在 0.0..3.0 之间，当前为 {self.photo_strength}")
         if len(self.ink) != 3 or any(c < 0 or c > 255 for c in self.ink):
             raise ValueError(f"墨水 RGB 每个通道需在 0..255 之间，当前为 {self.ink}")
         if self.left is not None and self.right is not None and self.left >= self.right:

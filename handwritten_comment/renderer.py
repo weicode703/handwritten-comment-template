@@ -6,8 +6,15 @@ from pathlib import Path
 import random
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from .config import LayoutLine, PaperLayout, RenderConfig
+from .config import (
+    GridGeometry,
+    LayoutLine,
+    PaperLayout,
+    RenderConfig,
+    infer_preset_grid_for_path,
+)
 from .detector import resolve_paper_layout
+from .grid_layout import GridCellItem, build_grid_pages
 from .layout import (
     COMPACT_PUNCTUATION,
     LOWER_COMPACT_PUNCTUATION,
@@ -19,6 +26,7 @@ from .layout import (
     measure_char,
     paginate_lines,
 )
+from .photo import apply_photo_realism
 
 REFERENCE_GLYPHS = "国永师善学AI"
 
@@ -37,15 +45,59 @@ def _clamp_byte(val: float) -> int:
     return max(0, min(255, int(round(val))))
 
 
+def _warp_glyph_stamp(stamp: Image.Image, warp_strength: float, rng: random.Random) -> Image.Image:
+    """Apply smooth 3x3 piecewise-bilinear elastic mesh deformation so repeated characters never look identical."""
+    if warp_strength <= 0.04:
+        return stamp
+
+    w, h = stamp.size
+    # Subdivide into 3x3 grid (4x4 = 16 control vertices); outer boundary stays fixed to prevent clipping
+    xs = [0.0, w / 3.0, (2.0 * w) / 3.0, float(w)]
+    ys = [0.0, h / 3.0, (2.0 * h) / 3.0, float(h)]
+
+    # Subtle global stroke shear + aspect squeeze/stretch for organic calligraphic variation
+    shear_x = rng.gauss(0.0, 0.042 * warp_strength)
+    aspect_x = 1.0 + rng.uniform(-0.045, 0.045) * min(warp_strength, 1.8)
+    max_disp = min(w, h) * 0.075 * min(warp_strength, 2.0)
+    sigma = min(w, h) * 0.036 * warp_strength
+
+    cx, cy = w / 2.0, h / 2.0
+    src_grid: list[list[tuple[float, float]]] = []
+    for r in range(4):
+        row_pts: list[tuple[float, float]] = []
+        for c in range(4):
+            bx, by = xs[c], ys[r]
+            if 0 < r < 3 and 0 < c < 3:
+                dx = max(-max_disp, min(max_disp, rng.gauss(0.0, sigma)))
+                dy = max(-max_disp, min(max_disp, rng.gauss(0.0, sigma)))
+                sx = cx + (bx - cx) * aspect_x + (by - cy) * shear_x + dx
+                sy = by + dy
+                row_pts.append((sx, sy))
+            else:
+                row_pts.append((bx, by))
+        src_grid.append(row_pts)
+
+    mesh_data = []
+    for r in range(3):
+        for c in range(3):
+            dst_box = (int(round(xs[c])), int(round(ys[r])), int(round(xs[c + 1])), int(round(ys[r + 1])))
+            nw = src_grid[r][c]
+            sw = src_grid[r + 1][c]
+            se = src_grid[r + 1][c + 1]
+            ne = src_grid[r][c + 1]
+            src_quad = (nw[0], nw[1], sw[0], sw[1], se[0], se[1], ne[0], ne[1])
+            mesh_data.append((dst_box, src_quad))
+
+    return stamp.transform((w, h), Image.Transform.MESH, mesh_data, resample=Image.Resampling.BICUBIC)
+
+
 def _blend_ink_onto_paper(paper_rgb: Image.Image, ink_rgba: Image.Image) -> Image.Image:
     """Composite RGBA ink onto paper with subtle multiply blending so paper lines/grain show naturally."""
     base_rgba = paper_rgb.convert("RGBA")
-    # Create a multiply-blended RGB version where ink interacts with underlying paper tone/rules
     ink_rgb_on_white = Image.new("RGB", paper_rgb.size, (255, 255, 255))
     ink_rgb_on_white.paste(ink_rgba.convert("RGB"), mask=ink_rgba.getchannel("A"))
     multiplied = ImageChops.multiply(paper_rgb, ink_rgb_on_white)
 
-    # Blend 65% multiply + 35% normal alpha composite so dark inks stay rich even on tinted paper
     normal_comp = Image.alpha_composite(base_rgba, ink_rgba).convert("RGB")
     return Image.blend(normal_comp, multiplied, alpha=0.65)
 
@@ -77,7 +129,6 @@ def _draw_line_crisp(
         if line_item.justify and len(text) > 1:
             slots = sum(can_insert_gap(a, b) for a, b in zip(text, text[1:]))
             extra = (right - left - natural_width) / slots if slots > 0 else 0.0
-            # Avoid negative squeeze beyond tiny hanging-punctuation tolerance
             extra = max(-1.2, extra)
         else:
             extra = 0.0
@@ -101,6 +152,62 @@ def _draw_line_crisp(
         x += w
         if idx < len(text) - 1 and extra != 0.0 and can_insert_gap(ch, text[idx + 1]):
             x += extra
+
+
+def _stamp_single_glyph_2x(
+    canvas_2x: Image.Image,
+    ch: str,
+    dest_x: float,
+    dest_y: float,
+    font_path_str: str,
+    base_size: int,
+    config: RenderConfig,
+    rng: random.Random,
+    *,
+    is_ascii: bool = False,
+    enable_warp: bool = True,
+) -> None:
+    jitter = config.jitter
+    warp_amt = config.effective_stroke_warp if (enable_warp and not is_ascii) else (config.effective_stroke_warp * 0.35 if enable_warp else 0.0)
+    scale_cap = min(max(jitter, 0.25), 2.2)
+    size_factor = 1.0 + rng.uniform(-0.04, 0.04) * (scale_cap * (0.5 if is_ascii else 1.0)) if jitter > 0 else 1.0
+    sz_2x = max(12, int(round(base_size * 2.0 * size_factor)))
+    glyph_font_2x = get_cached_font(font_path_str, sz_2x)
+
+    tone_shift = rng.gauss(0.0, 5.5 * jitter) if jitter > 0 else 0.0
+    alpha = _clamp_byte(246.0 - abs(rng.gauss(0.0, 10.0 * jitter))) if jitter > 0 else 250
+    char_fill = (
+        _clamp_byte(config.ink[0] + tone_shift),
+        _clamp_byte(config.ink[1] + tone_shift),
+        _clamp_byte(config.ink[2] + tone_shift),
+        alpha,
+    )
+
+    pad_2x = max(28, base_size + 6)
+    stamp_side = sz_2x * 2 + pad_2x
+    stamp = Image.new("RGBA", (stamp_side, stamp_side), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(stamp)
+    origin = pad_2x // 2
+    sdraw.text((origin, origin), ch, font=glyph_font_2x, fill=char_fill)
+
+    if warp_amt > 0.04:
+        stamp = _warp_glyph_stamp(stamp, warp_amt, rng)
+
+    if jitter > 0.02:
+        angle_sigma = 0.85 * jitter if is_ascii else 1.30 * jitter
+        angle = max(-4.5, min(4.5, rng.gauss(0.0, angle_sigma)))
+        if abs(angle) >= 0.12:
+            bbox = stamp.getbbox()
+            center = (
+                ((bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0)
+                if bbox
+                else (origin + sz_2x / 2.0, origin + sz_2x / 2.0)
+            )
+            stamp = stamp.rotate(angle, resample=Image.Resampling.BICUBIC, center=center)
+
+    dx_2x = int(round(dest_x * 2.0)) - origin
+    dy_2x = int(round(dest_y * 2.0)) - origin
+    canvas_2x.alpha_composite(stamp, dest=(dx_2x, dy_2x))
 
 
 def _draw_line_realistic(
@@ -143,22 +250,17 @@ def _draw_line_realistic(
         if line_item.justify and len(text) > 1:
             slots = sum(can_insert_gap(a, b) for a, b in zip(text, text[1:]))
             if slots > 0:
-                extra = (effective_right - start_x - natural_width) / slots
-                extra = max(-1.2, extra)
+                extra = max(-1.2, (effective_right - start_x - natural_width) / slots)
             else:
                 extra = 0.0
         else:
             extra = rng.uniform(-0.2, 0.4) * jitter
 
-    # Subtle wrist wave & slight line slant across the page
     wave_phase = rng.uniform(0.0, math.tau)
     wave_amp = 0.75 * jitter
     line_slant = rng.gauss(0.0, 0.0025 * jitter)
 
     x = start_x
-    scale_cap = min(jitter, 2.2)
-    pad_2x = max(24, config.font_size)
-
     for idx, (ch, w) in enumerate(zip(text, widths)):
         if not ch.isspace():
             is_compact = ch in COMPACT_PUNCTUATION
@@ -168,41 +270,6 @@ def _draw_line_realistic(
                 else config.font_size
             )
             in_ascii_run = is_ascii_word_char(ch)
-            size_factor = 1.0 + rng.uniform(-0.04, 0.04) * (scale_cap * (0.5 if in_ascii_run else 1.0))
-            sz_2x = max(12, int(round(base_sz * 2.0 * size_factor)))
-            glyph_font_2x = get_cached_font(font_path_str, sz_2x)
-
-            # Slight ink tone & pressure variation per character
-            tone_shift = rng.gauss(0.0, 5.5 * jitter)
-            alpha = _clamp_byte(246.0 - abs(rng.gauss(0.0, 10.0 * jitter)))
-            char_fill = (
-                _clamp_byte(config.ink[0] + tone_shift),
-                _clamp_byte(config.ink[1] + tone_shift),
-                _clamp_byte(config.ink[2] + tone_shift),
-                alpha,
-            )
-
-            # Render single glyph on tight 2x RGBA stamp and apply micro-rotation
-            stamp_side = sz_2x * 2 + pad_2x
-            stamp = Image.new("RGBA", (stamp_side, stamp_side), (0, 0, 0, 0))
-            sdraw = ImageDraw.Draw(stamp)
-            origin = pad_2x // 2
-            sdraw.text((origin, origin), ch, font=glyph_font_2x, fill=char_fill)
-
-            angle_sigma = 0.85 * jitter if in_ascii_run else 1.30 * jitter
-            angle = max(-4.5, min(4.5, rng.gauss(0.0, angle_sigma)))
-            if abs(angle) >= 0.12:
-                bbox = stamp.getbbox()
-                center = (
-                    ((bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0)
-                    if bbox
-                    else (origin + sz_2x / 2.0, origin + sz_2x / 2.0)
-                )
-                stamp = stamp.rotate(
-                    angle,
-                    resample=Image.Resampling.BICUBIC,
-                    center=center,
-                )
 
             progress = (x - left) / max(1.0, paper_layout.text_width)
             wrist_dy = wave_amp * math.sin(wave_phase + progress * math.pi * 1.6) + (
@@ -223,14 +290,127 @@ def _draw_line_realistic(
             else:
                 base_y = float(y)
 
-            dest_x_2x = int(round((x + char_dx) * 2.0)) - origin
-            dest_y_2x = int(round((base_y + char_dy) * 2.0)) - origin
-            canvas_2x.alpha_composite(stamp, dest=(dest_x_2x, dest_y_2x))
+            _stamp_single_glyph_2x(
+                canvas_2x,
+                ch,
+                x + char_dx,
+                base_y + char_dy,
+                font_path_str,
+                base_sz,
+                config,
+                rng,
+                is_ascii=in_ascii_run,
+                enable_warp=not is_compact,
+            )
 
         x += w
-        if idx < len(text) - 1:
-            if can_insert_gap(ch, text[idx + 1]):
-                x += extra + rng.gauss(0.0, 0.35 * jitter)
+        if idx < len(text) - 1 and can_insert_gap(ch, text[idx + 1]):
+            x += extra + rng.gauss(0.0, 0.35 * jitter)
+
+
+def _render_grid_page(
+    base_paper: Image.Image,
+    cells: list[GridCellItem],
+    grid: GridGeometry,
+    config: RenderConfig,
+    *,
+    page_index: int = 0,
+) -> Image.Image:
+    """Render squared manuscript paper (方格原稿纸) cells with centered CJK / paired ASCII + hanging punct."""
+    w, h = base_paper.size
+    font_path_str = str(config.font_path.resolve())
+    # Clamp font size gracefully so glyphs sit comfortably inside cell_w x cell_h (~80% of cell)
+    cell_font_sz = min(config.font_size, int(round(min(grid.cell_w, grid.cell_h) * 0.82)))
+    font = get_cached_font(font_path_str, cell_font_sz)
+    ref_bbox = font.getbbox(REFERENCE_GLYPHS)
+    glyph_h = ref_bbox[3] - ref_bbox[1]
+    top_offset = ref_bbox[1]
+
+    page_seed = (config.seed + page_index * 9973) if config.seed is not None else None
+    rng = random.Random(page_seed)
+    jitter = config.jitter
+
+    canvas_2x = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
+    pitch = grid.row_pitch
+
+    for cell in cells:
+        cx0 = grid.x0 + cell.col * grid.cell_w
+        cy0 = grid.y0 + cell.row * pitch
+        txt = cell.text
+
+        if len(txt) == 1 and txt in COMPACT_PUNCTUATION:
+            p_sz = max(9, round(cell_font_sz * compact_scale_for(txt)))
+            if txt in LOWER_COMPACT_PUNCTUATION:
+                px = cx0 + grid.cell_w * 0.18 + rng.gauss(0.0, 0.40 * jitter)
+                py = cy0 + grid.cell_h * 0.30 - config.baseline_adjust + rng.gauss(0.0, 0.40 * jitter)
+            else:
+                px = cx0 + (grid.cell_w - p_sz * 0.7) * 0.42 + rng.gauss(0.0, 0.45 * jitter)
+                py = cy0 + (grid.cell_h - glyph_h) * 0.5 - top_offset * 0.5 - config.baseline_adjust
+            _stamp_single_glyph_2x(
+                canvas_2x, txt, px, py, font_path_str, p_sz, config, rng, enable_warp=False
+            )
+        elif len(txt) == 2 and all(ch.isascii() for ch in txt):
+            # Render 2 half-width ASCII characters side-by-side inside 1 square cell
+            ascii_sz = max(10, round(cell_font_sz * 0.86))
+            afont = get_cached_font(font_path_str, ascii_sz)
+            w0 = afont.getlength(txt[0])
+            w1 = afont.getlength(txt[1])
+            pair_w = w0 + w1
+            ax = cx0 + (grid.cell_w - pair_w) / 2.0 + rng.gauss(0.0, 0.35 * jitter)
+            ay = cy0 + (grid.cell_h - glyph_h) / 2.0 - top_offset - config.baseline_adjust + 1 + rng.gauss(0.0, 0.45 * jitter)
+            _stamp_single_glyph_2x(canvas_2x, txt[0], ax, ay, font_path_str, ascii_sz, config, rng, is_ascii=True)
+            _stamp_single_glyph_2x(canvas_2x, txt[1], ax + w0, ay, font_path_str, ascii_sz, config, rng, is_ascii=True)
+        else:
+            cw = font.getlength(txt)
+            gx = cx0 + (grid.cell_w - cw) / 2.0 + rng.gauss(0.0, 0.55 * jitter)
+            gy = cy0 + (grid.cell_h - glyph_h) / 2.0 - top_offset - config.baseline_adjust + rng.gauss(0.0, 0.60 * jitter)
+            _stamp_single_glyph_2x(
+                canvas_2x,
+                txt,
+                gx,
+                gy,
+                font_path_str,
+                cell_font_sz,
+                config,
+                rng,
+                is_ascii=txt.isascii(),
+            )
+
+        if cell.hanging_punct:
+            hp_x = cx0 + grid.cell_w - 2.0
+            for hp_ch in cell.hanging_punct:
+                hp_sz = max(9, round(cell_font_sz * 0.62))
+                hp_y = cy0 + grid.cell_h * (0.48 if hp_ch in LOWER_COMPACT_PUNCTUATION else 0.22)
+                _stamp_single_glyph_2x(
+                    canvas_2x, hp_ch, hp_x, hp_y, font_path_str, hp_sz, config, rng, enable_warp=False
+                )
+                hp_x += hp_sz * 0.55
+
+    ink_layer = canvas_2x.resize((w, h), Image.Resampling.LANCZOS)
+    result = _blend_ink_onto_paper(base_paper, ink_layer)
+
+    if config.debug_layout:
+        ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        odraw = ImageDraw.Draw(ov)
+        odraw.rectangle(
+            [
+                (grid.x0, grid.y0),
+                (grid.x0 + grid.cols * grid.cell_w, grid.y0 + grid.rows * pitch - grid.row_gap),
+            ],
+            outline=(225, 29, 72, 200),
+            width=2,
+        )
+        result = Image.alpha_composite(result.convert("RGBA"), ov).convert("RGB")
+
+    if config.photo_scene != "none":
+        photo_seed = (config.seed or 42) + page_index * 31
+        result = apply_photo_realism(
+            result,
+            scene=config.photo_scene,
+            strength=config.photo_strength,
+            seed=photo_seed,
+        )
+    return result
 
 
 def _draw_debug_overlay(
@@ -243,12 +423,10 @@ def _draw_debug_overlay(
     draw = ImageDraw.Draw(overlay)
     w, h = image.size
 
-    # Draw detected horizontal rules
     for idx, ry in enumerate(paper_layout.rules):
         draw.line([(0, ry), (w, ry)], fill=(2, 132, 199, 175), width=1)
         draw.text((4, max(0, ry - 11)), f"R{idx}:{ry}", fill=(2, 100, 160, 230))
 
-    # Draw text baseline boxes for each band
     for idx in range(paper_layout.band_count):
         band_top, band_bottom = paper_layout.rules[idx], paper_layout.rules[idx + 1]
         if config.align_mode == "rule":
@@ -262,7 +440,6 @@ def _draw_debug_overlay(
             width=1,
         )
 
-    # Draw left, indent, and right vertical guides
     draw.line([(paper_layout.left, 0), (paper_layout.left, h)], fill=(225, 29, 72, 185), width=1)
     if config.first_line_indent > 0:
         ix = paper_layout.left + config.first_line_indent
@@ -281,13 +458,18 @@ def render_page_image(
     page_index: int = 0,
 ) -> Image.Image:
     """Render a single page of LayoutLines onto a copy of base_paper and return the PIL Image."""
+    if paper_layout.grid is not None and not page_lines:
+        return _render_grid_page(base_paper, [], paper_layout.grid, config, page_index=page_index)
+
     font_path_str = str(config.font_path.resolve())
     font = get_cached_font(font_path_str, config.font_size)
     compact_font = get_cached_font(font_path_str, max(8, round(config.font_size * 0.62)))
     ref_bottom = compute_reference_bottom(font)
 
     w, h = paper_layout.width, paper_layout.height
-    if config.jitter <= 0.0:
+    use_supersampled = config.jitter > 0.0 or config.effective_stroke_warp > 0.0
+
+    if not use_supersampled:
         ink_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(ink_layer)
         for idx, line_item in enumerate(page_lines):
@@ -323,6 +505,15 @@ def render_page_image(
     result = _blend_ink_onto_paper(base_paper, ink_layer)
     if config.debug_layout:
         result = _draw_debug_overlay(result, paper_layout, config, ref_bottom)
+
+    if config.photo_scene != "none":
+        photo_seed = (config.seed or 42) + page_index * 31
+        result = apply_photo_realism(
+            result,
+            scene=config.photo_scene,
+            strength=config.photo_strength,
+            seed=photo_seed,
+        )
     return result
 
 
@@ -336,6 +527,26 @@ def render_comment_images(
     """Render comment text into one or more PIL Images (one per page) plus resolved PaperLayout."""
     config.validate()
     paper_img = cached_paper if cached_paper is not None else Image.open(config.paper).convert("RGB")
+
+    effective_grid = config.grid or infer_preset_grid_for_path(config.paper)
+    if effective_grid is not None:
+        w, h = paper_img.size
+        grid_layout = PaperLayout(
+            width=w,
+            height=h,
+            rules=[],
+            left=effective_grid.x0,
+            right=effective_grid.x0 + effective_grid.cols * effective_grid.cell_w,
+            auto_detected=False,
+            grid=effective_grid,
+        )
+        grid_pages = build_grid_pages(text, effective_grid, config)
+        rendered_pages = [
+            _render_grid_page(paper_img, cells, effective_grid, config, page_index=i)
+            for i, cells in enumerate(grid_pages)
+        ]
+        return rendered_pages, grid_layout
+
     paper_layout = cached_layout if cached_layout is not None else resolve_paper_layout(paper_img, config)
 
     font_path_str = str(config.font_path.resolve())

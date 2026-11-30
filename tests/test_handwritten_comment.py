@@ -14,13 +14,16 @@ from PIL import Image
 
 from handwritten_comment import (
     DEFAULT_FONT_PATH,
+    DEFAULT_MANUSCRIPT_GRID,
     DEFAULT_PAPER_PATH,
     FONT_PRESETS,
     PAPER_PRESETS,
     RenderConfig,
+    apply_photo_realism,
     auto_detect_paper,
     available_font_presets,
     available_paper_presets,
+    build_grid_pages,
     build_layout_lines,
     can_insert_gap,
     render_batch_to_dir,
@@ -211,7 +214,7 @@ class TestHandwrittenComment(unittest.TestCase):
         self.assertEqual(len(fonts), len(FONT_PRESETS))
         self.assertEqual(len(papers), len(PAPER_PRESETS))
         for fp in fonts:
-            cfg = RenderConfig(font_path=fp.path, align_mode="rule", jitter=0.5)
+            cfg = RenderConfig(font_path=fp.path, align_mode="rule", jitter=0.6, stroke_warp=0.8)
             imgs, _ = render_comment_images("春风化雨，AI赋能创新2026。", cfg)
             self.assertEqual(len(imgs), 1)
         for pp in papers:
@@ -219,11 +222,37 @@ class TestHandwrittenComment(unittest.TestCase):
                 paper=pp.path,
                 left=pp.default_left,
                 right=pp.default_right,
+                grid=pp.grid,
                 align_mode="rule",
+                jitter=0.5,
             )
-            imgs, layout = render_comment_images("纸短情长，教学相长。", cfg)
+            imgs, layout = render_comment_images("纸短情长，教学相长2026！", cfg)
             self.assertEqual(len(imgs), 1)
-            self.assertEqual(layout.band_count, 9)
+            expected_bands = pp.grid.rows if pp.grid is not None else 9
+            self.assertEqual(layout.band_count, expected_bands)
+
+    def test_grid_manuscript_ascii_pair_and_kinsoku(self) -> None:
+        pages = build_grid_pages(
+            "运用AI在2026年取得了优异成绩，继续加油！",
+            DEFAULT_MANUSCRIPT_GRID,
+            RenderConfig(first_line_indent=48, header="林同学：", signature="陈老师"),
+        )
+        self.assertEqual(len(pages), 1)
+        texts = [c.text for c in pages[0]]
+        self.assertIn("AI", texts)
+        self.assertIn("20", texts)
+        self.assertIn("26", texts)
+
+    def test_photo_realism_scenes(self) -> None:
+        base_imgs, _ = render_comment_images(
+            "测试实拍透视光影与木桌纹理。",
+            RenderConfig(jitter=0.9, stroke_warp=1.0),
+        )
+        flat = base_imgs[0]
+        for scene in ("sunlit", "wood", "linen"):
+            photo = apply_photo_realism(flat, scene=scene, strength=1.0, seed=77)
+            self.assertGreater(photo.width, flat.width)
+            self.assertGreater(photo.height, flat.height)
 
 
 if __name__ == "__main__":

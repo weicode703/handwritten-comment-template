@@ -16,7 +16,6 @@ def _make_textured_base(
 ) -> Image.Image:
     """Create a subtle, realistic paper-fiber textured RGB image."""
     rng = random.Random(seed)
-    # Generate low+high frequency paper grain smoothly using 2x + 1x blend
     img = Image.new("RGB", (width, height), base_rgb)
     px = img.load()
     r0, g0, b0 = base_rgb
@@ -37,16 +36,13 @@ def generate_warm_ivory(out_path: Path) -> None:
     img = _make_textured_base(w, h, (250, 245, 232), grain_sigma=2.0, seed=101)
     draw = ImageDraw.Draw(img)
 
-    # Top double header rule (merges as top boundary of band 0 around y=42)
     draw.line([(32, 39), (w - 32, 39)], fill=(176, 148, 108), width=2)
     draw.line([(32, 44), (w - 32, 44)], fill=(196, 172, 136), width=1)
 
-    # 8 interior writing rules + bottom rule (9 bands total, spacing 68px)
     for i in range(1, 10):
         y = 44 + i * 68
         draw.line([(32, y), (w - 32, y)], fill=(208, 191, 162), width=1)
 
-    # Subtle bottom double rule accent
     draw.line([(32, 44 + 9 * 68 + 4), (w - 32, 44 + 9 * 68 + 4)], fill=(184, 158, 120), width=2)
     img.save(out_path)
 
@@ -60,7 +56,6 @@ def generate_red_academy(out_path: Path) -> None:
     crimson = (184, 59, 43)
     crimson_light = (214, 168, 160)
 
-    # Traditional double crimson top bar
     draw.line([(30, 38), (w - 30, 38)], fill=crimson, width=2)
     draw.line([(30, 43), (w - 30, 43)], fill=crimson, width=1)
 
@@ -79,16 +74,13 @@ def generate_campus_note(out_path: Path) -> None:
     img = _make_textured_base(w, h, (251, 252, 250), grain_sigma=1.4, seed=303)
     draw = ImageDraw.Draw(img)
 
-    # Top header double blue-gray line at y=50..53
     draw.line([(20, 50), (w - 20, 50)], fill=(138, 168, 198), width=2)
     draw.line([(20, 54), (w - 20, 54)], fill=(165, 190, 214), width=1)
 
-    # Horizontal sky-blue rules every 66px (9 bands)
     for i in range(1, 10):
         y = 54 + i * 66
         draw.line([(20, y), (w - 20, y)], fill=(176, 200, 222), width=1)
 
-    # Classic vertical double pink-red margin lines at x=62, 66
     margin_red = (224, 132, 132)
     draw.line([(62, 0), (62, h)], fill=margin_red, width=1)
     draw.line([(66, 0), (66, h)], fill=margin_red, width=1)
@@ -105,7 +97,6 @@ def generate_bamboo_green(out_path: Path) -> None:
     top_bot_col = (142, 172, 140)
     line_col = (168, 194, 166)
 
-    # Traditional delicate L-corner ornaments (never interfere with full-width horizontal rule detection)
     m, arm = 18, 22
     for cx, cy, dx, dy in (
         (m, m, 1, 1),
@@ -116,7 +107,6 @@ def generate_bamboo_green(out_path: Path) -> None:
         draw.line([(cx, cy), (cx + dx * arm, cy)], fill=corner_col, width=2)
         draw.line([(cx, cy), (cx, cy + dy * arm)], fill=corner_col, width=2)
 
-    # 10 horizontal rules -> 9 bands
     for i in range(10):
         y = 44 + i * 66
         col = top_bot_col if i in (0, 9) else line_col
@@ -142,6 +132,73 @@ def generate_kraft_vintage(out_path: Path) -> None:
     img.save(out_path)
 
 
+def _draw_manuscript_grid(
+    img: Image.Image,
+    *,
+    frame_rgb: tuple[int, int, int],
+    cell_rgb: tuple[int, int, int],
+    cols: int = 18,
+    rows: int = 13,
+    x0: int = 46,
+    y0: int = 52,
+    cell_w: int = 28,
+    cell_h: int = 28,
+    row_gap: int = 15,
+) -> None:
+    """Draw authentic Chinese squared manuscript paper (原稿纸) with double outer frame."""
+    draw = ImageDraw.Draw(img)
+    total_w = cols * cell_w
+    pitch = cell_h + row_gap
+    total_h = rows * cell_h + (rows - 1) * row_gap
+    x1 = x0 + total_w
+    y1 = y0 + total_h
+
+    # Traditional double outer border around the manuscript block
+    draw.rectangle([(x0 - 5, y0 - 5), (x1 + 5, y1 + 5)], outline=frame_rgb, width=2)
+    draw.rectangle([(x0, y0), (x1, y1)], outline=frame_rgb, width=1)
+
+    for r in range(rows):
+        ry0 = y0 + r * pitch
+        ry1 = ry0 + cell_h
+        # Horizontal top & bottom borders of this row of squares
+        draw.line([(x0, ry0), (x1, ry0)], fill=cell_rgb, width=1)
+        draw.line([(x0, ry1), (x1, ry1)], fill=cell_rgb, width=1)
+        # Vertical cell dividers within this row (leaving row_gap aisle clean!)
+        for c in range(1, cols):
+            cx = x0 + c * cell_w
+            draw.line([(cx, ry0), (cx, ry1)], fill=cell_rgb, width=1)
+
+        # Subtle center tick mark in the middle aisle (row 6) like traditional 稿纸
+        if r == rows // 2 - 1:
+            mid_x = (x0 + x1) // 2
+            mid_y = ry1 + row_gap // 2
+            draw.line([(mid_x - 10, mid_y), (mid_x + 10, mid_y)], fill=frame_rgb, width=1)
+
+
+def generate_grid_green(out_path: Path) -> None:
+    """经典绿格原稿纸 (18×13 = 234格)。"""
+    w, h = 596, 680
+    img = _make_textured_base(w, h, (249, 251, 246), grain_sigma=1.6, seed=606)
+    _draw_manuscript_grid(
+        img,
+        frame_rgb=(82, 148, 104),
+        cell_rgb=(142, 192, 156),
+    )
+    img.save(out_path)
+
+
+def generate_grid_red(out_path: Path) -> None:
+    """朱丝栏红格作文笺 (18×13 = 234格)。"""
+    w, h = 596, 680
+    img = _make_textured_base(w, h, (252, 248, 238), grain_sigma=1.9, seed=707)
+    _draw_manuscript_grid(
+        img,
+        frame_rgb=(192, 84, 68),
+        cell_rgb=(224, 152, 140),
+    )
+    img.save(out_path)
+
+
 def main() -> None:
     PAPERS_DIR.mkdir(parents=True, exist_ok=True)
     generate_warm_ivory(PAPERS_DIR / "warm-ivory.png")
@@ -149,7 +206,9 @@ def main() -> None:
     generate_campus_note(PAPERS_DIR / "campus-note.png")
     generate_bamboo_green(PAPERS_DIR / "bamboo-green.png")
     generate_kraft_vintage(PAPERS_DIR / "kraft-vintage.png")
-    print(f"Generated 5 stationery templates in {PAPERS_DIR}")
+    generate_grid_green(PAPERS_DIR / "grid-green.png")
+    generate_grid_red(PAPERS_DIR / "grid-red.png")
+    print(f"Generated 7 stationery & manuscript templates in {PAPERS_DIR}")
 
 
 if __name__ == "__main__":

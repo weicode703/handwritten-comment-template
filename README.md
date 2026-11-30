@@ -1,31 +1,21 @@
-# 横线纸手写评语排版模板
+# 尺素 · 中文手写信笺与实拍笔记工坊
 
-把中文评语智能排到多款横线纸与信笺上，内置 **5 款开源手写字体** 与 **6 款信纸底图模板**，支持**自动段落折行与中文避头尾、自动识别任意横线纸坐标、2x 超采样真实手写微扰、抬头/落款/日期、超长自动分页、CSV 批量导出**以及**东方文具风网页实时排版工坊**。
+把中英文混排文稿渲染为**肉眼难辨真假的真实手写信笺与实拍笔记照片**。内置 **5 款开源手写字体**、**8 款横线信笺与红/绿方格原稿纸**、**单字 `3×3` 弹性网格异形（消除同字复读机感）** 以及 **手机俯拍透视光影滤镜**。
 
 ## 效果预览
 
-| 书院朱栏笺 + 霞鹜文楷 | 学院笔记页 + 龙藏手书 | 素白经典横线 + 悠然小楷 |
+| 午后窗影实拍 + 书院朱栏笺 | 绿格原稿纸 + 胡桃木书桌实拍 | 学院双红线笔记页 + 龙藏手书 |
 | :---: | :---: | :---: |
-| ![书院朱栏预览](examples/preview_realistic.png) | ![学院笔记预览](examples/preview_campus.png) | ![标准排版预览](examples/preview.png) |
+| ![午后窗影实拍](examples/preview_photo_sunlit.png) | ![绿格原稿纸实拍](examples/preview_grid_green.png) | ![学院笔记预览](examples/preview_campus.png) |
 
-## 内置模板一览
+## 核心亮点
 
-### 5 款开源手写字体（`--font-preset`，均为 SIL OFL 1.1 免费商用授权）
-- `yshi`：**悠然小楷** — 清秀工整硬笔手写（默认）
-- `wenkai`：**霞鹜文楷** — 温润书卷硬笔正楷，字库极全
-- `longcang`：**龙藏手书** — 随性自然日常水性笔笔记风
-- `mashanzheng`：**马善政楷** — 苍劲流畅教师批阅楷行风
-- `zhimangxing`：**志莽行书** — 飘逸潇洒连笔行书风
-- 亦可通过 `--font` 或网页端 **“+ 本地字体”** 导入任意 `.ttf` / `.otf` 字体。
-
-### 6 款横线与信笺模板（`--paper-preset`）
-- `classic`：**素白经典** — 纯净白底灰线评语纸（`assets/ruled-paper.png`）
-- `red-academy`：**书院朱栏** — 宣纸暖白底 + 朱砂红文武双眉线评语笺（`assets/papers/red-academy.png`）
-- `warm-ivory`：**道林米黄** — 象牙暖底护眼书信笺（`assets/papers/warm-ivory.png`）
-- `campus-note`：**学院笔记** — 天青蓝横线 + 左侧双道绯红竖向页边线活页纸（`assets/papers/campus-note.png`）
-- `bamboo-green`：**竹青护眼** — 柔和豆绿底细框手账笺（`assets/papers/bamboo-green.png`）
-- `kraft-vintage`：**复古牛皮** — 浅牛皮纸纤维颗粒质感书笺（`assets/papers/kraft-vintage.png`）
-- 亦可通过 `--paper` 或网页端上传任意自定义横线纸图片，系统将自动提取所有横线坐标与左右版心。
+- **消除“字库复读机感”（Per-Glyph `3×3` Mesh Warp）**：每个汉字在 2x 超采样图层上独立施加连续双线性网格弹性形变、微切变与笔压浓淡波动，同一行出现多个“的”、“老师”、“问题”时笔画开合各不相同。
+- **一键「手机随手拍」物理光影合成（`--photo-scene`）**：内置 **午后窗影（`sunlit`）**、**胡桃木书桌（`wood`）**、**亚麻灰桌垫（`linen`）** 三种实景拍摄环境，模拟 1.5°~3° 俯拍微透视、纸面微曲率起伏、双层接触投影、斑驳窗影与镜头 CMOS 颗粒。
+- **横线信笺 + 方格原稿纸双引擎**：
+  - **横线模式**：自动段落折行、中文标点避头尾、自动检测任意自定义横线纸坐标；
+  - **原稿纸占格模式**：遵循中文稿纸规范（段首空两格、双位数字/英文如 `AI`、`20` 自动双字合占一格、行末标点合规避头悬挂）。
+- **5 款开源字帖 + 8 款信纸稿纸 + 网页实时工坊**：零额外依赖启动本地桌面级三栏排版工坊，支持单张精调与 CSV 整班名册逐人预览及打包下载。
 
 ## 环境要求
 
@@ -45,26 +35,41 @@ python web_ui.py
 # 或：python template.py --web --port 7860
 ```
 
-在网页工坊中可直观点击切换 **5 款字帖卡片** 与 **6 款微缩信纸卡片**、实时调节手写抖动与墨色、导入本地字体或横线底图，并支持单张 PNG 导出（`Ctrl + S`）与 CSV 名册逐人预览及一键打包 ZIP。
+### 2. 命令行生成示例
 
-### 2. 命令行单张生成
+**① 午后窗影手机实拍 + 书院朱栏笺 + 霞鹜文楷 + 同字弹性异形：**
 
 ```powershell
-# 书院朱栏评语笺 + 霞鹜文楷 + 贴线自然手写 + 蓝黑钢笔墨水
 python template.py `
   --paper-preset red-academy `
   --font-preset wenkai `
   --text-file examples/comment.txt `
-  --header "教务评教组：" `
-  --signature "2024级本科生代表" `
+  --header "林晓涵同学：" `
+  --signature "陈老师" `
   --date "2026年11月30日" `
   --align-mode rule `
-  --jitter 1.0 `
-  --ink-preset blue-black `
-  --output output/comment_academy.png
+  --jitter 0.95 `
+  --stroke-warp 0.95 `
+  --photo-scene sunlit `
+  --output output/photo_sunlit.png
 ```
 
-### 3. CSV / JSON 批量生成整班评语
+**② 绿格原稿纸 + 胡桃木桌实拍 + 悠然小楷：**
+
+```powershell
+python template.py `
+  --paper-preset grid-green `
+  --font-preset yshi `
+  --text-file examples/comment.txt `
+  --header "读书札记：" `
+  --signature "2026年冬" `
+  --jitter 0.85 `
+  --stroke-warp 0.90 `
+  --photo-scene wood `
+  --output output/grid_wood.png
+```
+
+**③ CSV / JSON 批量导出整班评语：**
 
 ```powershell
 python template.py `
@@ -73,8 +78,15 @@ python template.py `
   --font-preset longcang `
   --align-mode rule `
   --jitter 0.95 `
+  --photo-scene sunlit `
   --output-dir output/batch
 ```
+
+## 内置模板参数速查
+
+- **`--font-preset`**：`yshi`（悠然小楷）、`wenkai`（霞鹜文楷）、`longcang`（龙藏手书）、`mashanzheng`（马善政楷）、`zhimangxing`（志莽行书）
+- **`--paper-preset`**：`classic`（素白经典）、`red-academy`（书院朱栏）、`warm-ivory`（道林米黄）、`campus-note`（学院笔记）、`grid-green`（绿格稿纸）、`grid-red`（红格作文）、`bamboo-green`（竹青护眼）、`kraft-vintage`（复古牛皮）
+- **`--photo-scene`**：`none`（平面电子稿）、`sunlit`（午后窗影）、`wood`（胡桃木桌）、`linen`（亚麻桌垫）
 
 ## 运行单元测试
 
@@ -84,5 +96,5 @@ python -m unittest discover -s tests -v
 
 ## 字体与代码授权
 
-- 5 款内置开源字体的详细来源说明见 [`fonts/FONTS_LICENSE.md`](fonts/FONTS_LICENSE.md)，均遵循 SIL Open Font License 1.1（[`fonts/OFL.txt`](fonts/OFL.txt)）。
-- 模板代码与纸张生成脚本采用 MIT License，见根目录 [`LICENSE`](LICENSE)。
+- 5 款内置开源字体来源见 [`fonts/FONTS_LICENSE.md`](fonts/FONTS_LICENSE.md)，均采用 SIL Open Font License 1.1（[`fonts/OFL.txt`](fonts/OFL.txt)）。
+- 模板与渲染引擎代码采用 MIT License，见 [`LICENSE`](LICENSE)。
