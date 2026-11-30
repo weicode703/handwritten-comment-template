@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "handwritten-comment-template"
-version = "0.2.0"
-description = "Render natural handwritten Chinese comments on ruled paper with auto rule detection, Kinsoku wrapping, realism jitter, batch CSV export, and interactive Web Studio."
+version = "0.3.0"
+description = "尺素：把纯文本一键渲染为逼真的中文手写信笺、方格原稿纸与手机桌面实拍笔记照片（支持自动横线识别、名家硬笔字帖、单字弹性异形、CSV 批量生成与可视化网页工坊）。"
+keywords = ["handwriting", "chinese-typesetting", "manuscript-paper", "stationery", "pillow", "手写生成", "原稿纸", "评语生成"]
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
