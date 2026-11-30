@@ -4,7 +4,7 @@
 
 ## 效果预览
 
-| 午后窗影实拍 + 清松中性笔二号 | 绿格原稿纸 + 清松学霸笔记七号 | 学院笔记页 + 清松钢笔连笔八号 |
+| 午后窗影实拍 + 张清平硬笔楷书 | 绿格原稿纸 + 清秀手书体 | 学院笔记页 + 鸿雷潇洒行书 |
 | :---: | :---: | :---: |
 | ![午后窗影实拍](examples/preview_photo_sunlit.png) | ![绿格原稿纸实拍](examples/preview_grid_green.png) | ![学院笔记预览](examples/preview_campus.png) |
 
@@ -84,7 +84,7 @@ python template.py `
 
 ## 内置模板参数速查
 
-- **`--font-preset`**：`jason2`（清松二号 · 清朗中性笔，默认）、`jason7`（清松七号 · 隽秀学霸体）、`jason8`（清松八号 · 潇洒钢笔连笔）、`jason1`（清松一号 · 温润圆珠笔）、`yshi`（悠然小楷）、`wenkai`（霞鹜文楷）
+- **`--font-preset`**：`qingping`（张清平硬笔楷书，默认）、`shoushu`（清秀手书）、`honglei`（鸿雷行书）、`chunfeng`（演示春风楷）、`xinye`（新叶纤楷）、`yshi`（悠然小楷）
 - **`--paper-preset`**：`classic`（素白经典）、`red-academy`（书院朱栏）、`warm-ivory`（道林米黄）、`campus-note`（学院笔记）、`grid-green`（绿格稿纸）、`grid-red`（红格作文）、`bamboo-green`（竹青护眼）、`kraft-vintage`（复古牛皮）
 - **`--photo-scene`**：`none`（平面电子稿）、`sunlit`（午后窗影）、`wood`（胡桃木桌）、`linen`（亚麻桌垫）
 

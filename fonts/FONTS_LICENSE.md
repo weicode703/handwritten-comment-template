@@ -1,22 +1,22 @@
-# 内置开源硬笔手写字体授权说明 (SIL Open Font License 1.1)
+# 内置免费商用书法与硬笔手写字体说明
 
-本项目 `fonts/` 目录下附带的 6 款中文硬笔手写与楷体字库均采用 **SIL Open Font License 1.1** 开源协议（全文见同目录 `OFL.txt`），支持个人与商业免费使用：
+本项目 `fonts/` 目录下精选收录了 6 款兼具硬笔书法笔锋与字帖结构美感的免费商用中文字体（严禁单独倒卖字体文件本身）：
 
-1. **`JasonHandwriting2-Regular.ttf`（清松手写体二 / JasonHandwriting 2）**
-   - 风格：清朗自然 0.5mm 中性笔真迹手写（默认推荐）
-   - 上游来源：https://github.com/max32002/JasonHandWritingFonts
-2. **`JasonHandwriting7p-Regular.ttf`（清松手写体七 / JasonHandwriting 7p）**
-   - 风格：修长隽秀学霸笔记硬笔真迹
-   - 上游来源：https://github.com/max32002/JasonHandWritingFonts
-3. **`JasonHandwriting8p-Regular.ttf`（清松手写体八 / JasonHandwriting 8p）**
-   - 风格：潇洒自然钢笔行书连笔真迹
-   - 上游来源：https://github.com/max32002/JasonHandWritingFonts
-4. **`JasonHandwriting1-Regular.ttf`（清松手写体一 / JasonHandwriting 1）**
-   - 风格：温润亲切日常圆珠笔手写
-   - 上游来源：https://github.com/max32002/JasonHandWritingFonts
-5. **`YShiWrittenSC-Regular.ttf`（演示悠然小楷 / YShi-Written）**
-   - 风格：纤细清秀针管硬笔手写
-   - 上游来源：https://github.com/Steve-Yuu/YShi-Written
-6. **`LXGWWenKai-Regular.ttf`（霞鹜文楷 Lite / LXGW WenKai Lite）**
-   - 风格：端庄温润书卷正楷
-   - 上游来源：https://github.com/lxgw/LxgwWenKai-Lite
+1. **`ZhangQingping-Kaiti.ttf`（瑞美加张清平硬笔楷书）**
+   - 风格：硬笔书法名家张清平先生手书字帖，秀逸挺拔、铁画银钩（默认首选）
+   - 授权：免费商用
+2. **`Shoushu-Regular.ttf`（手书体）**
+   - 风格：温润灵动、起收笔锋自然的清秀钢笔楷书
+   - 授权：免费商用
+3. **`Honglei-Xingshu.otf`（鸿雷行书简体）**
+   - 风格：潇洒俊逸、行云流水的名师钢笔批阅行书
+   - 授权：作者鸿雷公开授权全社会免费商用
+4. **`SlideChunfeng-Regular.ttf`（演示春风楷）**
+   - 风格：Keynote研究所开源发布，春风拂面般舒展俊秀的行楷
+   - 授权：SIL Open Font License 1.1（详见 `OFL.txt`）
+5. **`Xinye-Nian.otf`（新叶念体）**
+   - 风格：修长清隽、文艺灵动的学霸钢笔手写体
+   - 授权：免费商用
+6. **`YShiWrittenSC-Regular.ttf`（演示悠然小楷 / YShi-Written）**
+   - 风格：古典清隽小楷（上游：https://github.com/Steve-Yuu/YShi-Written）
+   - 授权：SIL Open Font License 1.1（详见 `OFL.txt`）

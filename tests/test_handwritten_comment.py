@@ -187,7 +187,7 @@ class TestHandwrittenComment(unittest.TestCase):
             req_body = json.dumps(
                 {
                     "text": "测试实时网页预览渲染AI能力。",
-                    "font_preset": "wenkai",
+                    "font_preset": "qingping",
                     "paper_preset": "red-academy",
                     "jitter": 0.6,
                 }

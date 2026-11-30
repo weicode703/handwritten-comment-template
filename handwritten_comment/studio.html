@@ -838,7 +838,7 @@
 const DEMO_COMMENT = "老师善于运用AI赋能课堂教学创新，组织小组讨论和翻转课堂，鼓励我们主动思考与合作学习。\n老师注重培养数据思维，善于启发我们发现问题、分析问题。平时老师亲切耐心，愿意和我们交流，是一位认真负责、深受本科生喜爱的好老师。";
 
 let workspaceMode = 'single';
-let selectedFontPreset = 'jason2';
+let selectedFontPreset = 'qingping';
 let uploadedFontB64 = null;
 let uploadedFontName = '';
 let selectedPaperPreset = 'red-academy';
@@ -859,9 +859,10 @@ async function initPresets() {
     const resp = await fetch('/api/presets');
     if (resp.ok) {
       presetsData = await resp.json();
-      const cssRules = presetsData.fonts.map(
-        f => `@font-face { font-family: "preset_${f.key}"; src: url("${f.url}") format("truetype"); font-display: swap; }`
-      ).join('\n');
+      const cssRules = presetsData.fonts.map(f => {
+        const fmt = f.url.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
+        return `@font-face { font-family: "preset_${f.key}"; src: url("${f.url}") format("${fmt}"); font-display: swap; }`;
+      }).join('\n');
       document.getElementById('dynamicFontFaces').textContent = cssRules;
 
       if (!presetsData.fonts.some(f => f.key === selectedFontPreset) && presetsData.fonts.length > 0) {

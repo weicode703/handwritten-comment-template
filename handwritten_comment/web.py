@@ -67,7 +67,7 @@ def _build_config_and_paper(payload: dict) -> tuple[RenderConfig, Image.Image]:
             grid_val = paper_preset.grid
 
     font_b64 = payload.get("font_base64")
-    font_preset_key = str(payload.get("font_preset") or "jason2")
+    font_preset_key = str(payload.get("font_preset") or "qingping")
     if font_b64:
         font_path = _resolve_uploaded_font(font_b64)
     else:
@@ -174,8 +174,9 @@ class _StudioHandler(BaseHTTPRequestHandler):
             fpath = (FONTS_DIR / fname).resolve()
             if fpath.parent == FONTS_DIR.resolve() and fpath.is_file():
                 data = fpath.read_bytes()
+                mime = "font/otf" if fpath.suffix.lower() == ".otf" else "font/ttf"
                 self.send_response(HTTPStatus.OK)
-                self.send_header("Content-Type", "font/ttf")
+                self.send_header("Content-Type", mime)
                 self.send_header("Cache-Control", "public, max-age=86400")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
