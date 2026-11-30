@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>尺素 · 手写评语工坊</title>
+<style id="dynamicFontFaces"></style>
+<style>
+  :root {
+    --desk-bg: #e8e4dc;
+    --desk-dot: #cfc9be;
+    --panel-bg: #faf8f5;
+    --paper-bg: #fffefc;
+    --surface: #f1ede6;
+    --surface-hover: #e7e2d8;
+    --border: rgba(28, 25, 23, 0.09);
+    --border-strong: rgba(28, 25, 23, 0.16);
+    --ink: #1c1917;
+    --ink-secondary: #57534e;
+    --ink-muted: #8a847c;
+    --seal: #b83b2b;
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-serif: "Songti SC", "Noto Serif SC", "STSong", "SimSun", Georgia, serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--panel-bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Bar */
+  .topbar {
+    height: 50px;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    user-select: none;
+    z-index: 20;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .seal-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: var(--seal);
+    color: #fff9f5;
+    font-family: var(--font-serif);
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+  }
+
+  .brand-title {
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--ink);
+  }
+
+  .brand-divider {
+    width: 1px;
+    height: 14px;
+    background: var(--border-strong);
+  }
+
+  .brand-caption {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  /* Segmented Control */
+  .segmented {
+    display: inline-flex;
+    background: var(--surface);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid rgba(28, 25, 23, 0.05);
+  }
+
+  .segmented button {
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    padding: 5px 13px;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+  }
+
+  .segmented button:hover { color: var(--ink); }
+
+  .segmented button.active {
+    background: var(--paper-bg);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08), 0 0 0 1px rgba(28, 25, 23, 0.04);
+  }
+
+  .segmented.full {
+    display: flex;
+    width: 100%;
+  }
+
+  .segmented.full button {
+    flex: 1;
+    justify-content: center;
+    padding: 5px 8px;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .meta-pill {
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+    background: var(--surface);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #15803d;
+    transition: background 0.2s ease;
+  }
+
+  .status-dot.busy { background: #d97706; }
+
+  .btn-ink {
+    background: var(--ink);
+    color: #faf8f5;
+    border: 1px solid #0c0a09;
+    padding: 6px 14px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s ease, transform 0.1s ease;
+    font-family: inherit;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+  }
+
+  .btn-ink:hover { background: #292524; }
+  .btn-ink:active { transform: translateY(0.5px); }
+
+  /* Main 3-Column Studio Shell */
+  .workspace {
+    height: calc(100vh - 50px);
+    display: grid;
+    grid-template-columns: 360px 1fr 334px;
+  }
+
+  /* Left Column: Stationery Letter Pad */
+  .writer-pane {
+    background: var(--panel-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .pane-section-bar {
+    padding: 12px 18px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pane-heading {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink-secondary);
+  }
+
+  .letter-sheet {
+    flex: 1;
+    margin: 14px 16px;
+    background: var(--paper-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(28, 25, 23, 0.03);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .letter-header-row {
+    padding: 12px 16px 10px;
+    border-bottom: 1px dashed rgba(28, 25, 23, 0.12);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .field-tag {
+    font-size: 11px;
+    color: var(--ink-muted);
+    background: var(--surface);
+    padding: 2px 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .clean-input {
+    border: none;
+    outline: none;
+    background: transparent;
+    width: 100%;
+    font-size: 13.5px;
+    color: var(--ink);
+    font-family: var(--font-serif);
+  }
+
+  .clean-input::placeholder { color: #b5afa6; font-family: var(--font-sans); font-size: 12.5px; }
+
+  .letter-body-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 27px,
+      rgba(28, 25, 23, 0.045) 28px
+    );
+    background-attachment: local;
+  }
+
+  .letter-textarea {
+    flex: 1;
+    width: 100%;
+    border: none;
+    outline: none;
+    resize: none;
+    background: transparent;
+    font-family: var(--font-serif);
+    font-size: 14.5px;
+    line-height: 28px;
+    color: var(--ink);
+  }
+
+  .letter-textarea::placeholder {
+    color: #b5afa6;
+    font-family: var(--font-sans);
+    font-size: 13px;
+  }
+
+  .letter-footer-grid {
+    padding: 10px 16px;
+    border-top: 1px dashed rgba(28, 25, 23, 0.12);
+    background: rgba(241, 237, 230, 0.35);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .inline-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .writer-statusbar {
+    padding: 0 18px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-link {
+    border: none;
+    background: none;
+    color: var(--ink-secondary);
+    font-size: 11.5px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-family: inherit;
+  }
+
+  .text-link:hover { color: var(--ink); }
+
+  /* Batch Pane */
+  .batch-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .drop-card {
+    border: 1px dashed rgba(28, 25, 23, 0.22);
+    background: var(--paper-bg);
+    border-radius: 8px;
+    padding: 9px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .drop-card:hover {
+    border-color: var(--ink);
+    background: #fff;
+  }
+
+  .drop-card-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink);
+    margin-bottom: 1px;
+  }
+
+  .drop-card-sub {
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  .csv-editor {
+    width: 100%;
+    min-height: 145px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--paper-bg);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--ink);
+    resize: vertical;
+    outline: none;
+  }
+
+  .csv-editor:focus { border-color: var(--ink); }
+
+  .roster-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 230px;
+    overflow-y: auto;
+  }
+
+  .roster-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 11px;
+    border-radius: 7px;
+    background: var(--paper-bg);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.14s ease;
+    text-align: left;
+    font-family: inherit;
+  }
+
+  .roster-item:hover { border-color: var(--border-strong); }
+  .roster-item.active {
+    border-color: var(--ink);
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(28, 25, 23, 0.06);
+  }
+
+  .roster-name { font-weight: 600; font-size: 12.5px; color: var(--ink); }
+  .roster-snippet {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    max-width: 190px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Center Stage: Tactile Desk Mat */
+  .canvas-stage {
+    position: relative;
+    background-color: var(--desk-bg);
+    background-image: radial-gradient(var(--desk-dot) 1px, transparent 1px);
+    background-size: 18px 18px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .canvas-scroll {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 28px 84px;
+    gap: 24px;
+  }
+
+  .paper-frame {
+    background: #fff;
+    border-radius: 2px;
+    box-shadow:
+      0 1px 2px rgba(28, 25, 23, 0.07),
+      0 14px 36px -6px rgba(28, 25, 23, 0.16),
+      0 0 0 1px rgba(28, 25, 23, 0.05);
+    transition: width 0.18s ease;
+    max-width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .toast-error {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #291412;
+    color: #fecaca;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    z-index: 30;
+    display: none;
+    max-width: 86%;
+  }
+
+  .canvas-dock {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(250, 248, 245, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(28, 25, 23, 0.14);
+    border-radius: 10px;
+    padding: 5px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 8px 24px rgba(28, 25, 23, 0.10);
+    z-index: 15;
+  }
+
+  .dock-sep {
+    width: 1px;
+    height: 16px;
+    background: var(--border-strong);
+    margin: 0 2px;
+  }
+
+  .dock-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: inherit;
+    transition: background 0.14s ease;
+  }
+
+  .dock-btn:hover { background: rgba(28, 25, 23, 0.07); }
+  .dock-btn.active { background: var(--ink); color: #faf8f5; }
+
+  .zoom-label {
+    font-size: 11.5px;
+    min-width: 42px;
+    text-align: center;
+    color: var(--ink-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Right Column: Precision Inspector */
+  .inspector-pane {
+    background: var(--panel-bg);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .insp-group {
+    padding: 13px 15px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .insp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 9px;
+  }
+
+  .insp-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    letter-spacing: 0.03em;
+  }
+
+  /* Font Specimen Gallery */
+  .font-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .font-card {
+    background: var(--paper-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    text-align: left;
+    font-family: inherit;
+  }
+
+  .font-card:hover { border-color: var(--ink-secondary); }
+  .font-card.active {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+    background: #fff;
+  }
+
+  .font-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .font-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .font-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  .font-glyph {
+    font-size: 18px;
+    color: var(--ink);
+    line-height: 1;
+    flex-shrink: 0;
+    margin-left: 6px;
+  }
+
+  /* Paper Stationery Gallery */
+  .paper-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-bottom: 9px;
+  }
+
+  .paper-card {
+    background: var(--paper-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    text-align: center;
+    font-family: inherit;
+  }
+
+  .paper-card:hover { border-color: var(--ink-secondary); }
+  .paper-card.active {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+    background: #fff;
+  }
+
+  .paper-thumb {
+    height: 36px;
+    border-radius: 4px;
+    border: 1px solid rgba(28, 25, 23, 0.10);
+    margin-bottom: 5px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .paper-card-name {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  /* Ink Bottles */
+  .ink-wells {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ink-well {
+    width: 23px;
+    height: 23px;
+    border-radius: 6px;
+    border: 1px solid rgba(0,0,0,0.18);
+    cursor: pointer;
+    transition: transform 0.14s ease;
+  }
+
+  .ink-well:hover { transform: scale(1.06); }
+  .ink-well.active {
+    box-shadow: 0 0 0 2px var(--panel-bg), 0 0 0 3.5px var(--ink);
+  }
+
+  .color-wheel-wrap {
+    position: relative;
+    width: 23px;
+    height: 23px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px dashed var(--ink-muted);
+    cursor: pointer;
+    background: conic-gradient(from 90deg, #b83b2b, #d97706, #15803d, #1d4ed8, #6d28d9, #b83b2b);
+  }
+
+  .color-wheel-wrap input[type="color"] {
+    opacity: 0;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+
+  .ink-name-tag {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+
+  /* Sliders */
+  .control-block { margin-top: 10px; }
+
+  .control-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .control-label { font-size: 12px; color: var(--ink-secondary); }
+
+  .control-val {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink);
+    background: var(--surface);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  input[type="range"].studio-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: #dcd6cc;
+    border-radius: 999px;
+    outline: none;
+  }
+
+  input[type="range"].studio-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 2px solid var(--paper-bg);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.28);
+    cursor: pointer;
+  }
+
+  .prop-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 9px;
+  }
+
+  .prop-grid-3 {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 7px;
+    margin-top: 8px;
+  }
+
+  .prop-field label {
+    display: block;
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-bottom: 3px;
+  }
+
+  .prop-input {
+    width: 100%;
+    padding: 5px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--paper-bg);
+    font-size: 11.5px;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    outline: none;
+  }
+
+  .prop-input:focus {
+    border-color: var(--ink);
+    background: #fff;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 9px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+    cursor: pointer;
+  }
+
+  .toggle-row input[type="checkbox"] {
+    accent-color: var(--ink);
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+  }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 1080px) {
+    html, body { overflow: auto; height: auto; }
+    .workspace { height: auto; grid-template-columns: 1fr; }
+    .writer-pane { min-height: 420px; border-right: none; border-bottom: 1px solid var(--border); }
+    .canvas-stage { min-height: 540px; }
+    .inspector-pane { border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="seal-mark">尺</div>
+    <span class="brand-title">尺素</span>
+    <span class="brand-divider"></span>
+    <span class="brand-caption">手写信笺与评语排版工坊</span>
+  </div>
+
+  <div class="segmented" role="tablist">
+    <button type="button" class="active" id="tabSingleBtn" onclick="switchWorkspaceMode('single')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      单篇书信
+    </button>
+    <button type="button" id="tabBatchBtn" onclick="switchWorkspaceMode('batch')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 4v16"/></svg>
+      名册批量批阅
+    </button>
+  </div>
+
+  <div class="topbar-right">
+    <div class="meta-pill" title="自动识别到的纸张像素尺寸与可写行数">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="paperSpecLabel">596 × 657 · 9 行</span>
+    </div>
+    <button type="button" class="btn-ink" id="primaryExportBtn" onclick="handlePrimaryExport()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span id="primaryExportLabel">导出 PNG</span>
+    </button>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- Left Column: Stationery Pad / Batch Roster -->
+  <section class="writer-pane">
+    <div id="singleWriterView" style="display:flex;flex-direction:column;height:100%;">
+      <div class="pane-section-bar">
+        <span class="pane-heading">信笺文稿</span>
+        <button type="button" class="text-link" onclick="fillDemoContent()">填入示例评语</button>
+      </div>
+
+      <div class="letter-sheet">
+        <div class="letter-header-row">
+          <span class="field-tag">抬头</span>
+          <input type="text" class="clean-input" id="headerInput" placeholder="选填，如：林晓涵同学：" />
+        </div>
+
+        <div class="letter-body-wrap">
+          <textarea class="letter-textarea" id="commentText" placeholder="在此输入评语正文，每段一行，自动完成首行缩进与标点避头尾..."></textarea>
+        </div>
+
+        <div class="letter-footer-grid">
+          <div class="inline-box">
+            <span class="field-tag">署名</span>
+            <input type="text" class="clean-input" id="sigInput" placeholder="如：陈老师" />
+          </div>
+          <div class="inline-box">
+            <span class="field-tag">日期</span>
+            <input type="text" class="clean-input" id="dateInput" placeholder="如：2026年11月" />
+          </div>
+        </div>
+      </div>
+
+      <div class="writer-statusbar">
+        <span id="wordCountInfo">0 字 · 0 段</span>
+        <span>Ctrl + S 快速导出</span>
+      </div>
+    </div>
+
+    <div id="batchWriterView" class="hidden" style="display:flex;flex-direction:column;height:100%;">
+      <div class="pane-section-bar">
+        <span class="pane-heading">名册数据源 (CSV)</span>
+        <span style="font-size:11px;color:var(--ink-muted);" id="rosterCountLabel">共 2 人</span>
+      </div>
+
+      <div class="batch-container">
+        <div class="drop-card" onclick="document.getElementById('csvFileInput').click()">
+          <div class="drop-card-title">导入 CSV / JSON 名单文件</div>
+          <div class="drop-card-sub">支持列：姓名、评语、落款、日期（兼容 Excel 编码）</div>
+          <input type="file" id="csvFileInput" accept=".csv,.json,.jsonl" class="hidden" onchange="loadCsvFile(event)" />
+        </div>
+
+        <textarea class="csv-editor" id="batchCsvText" oninput="parseRosterPreview()">姓名,评语,落款,日期
+林晓涵,你在本学期《数据科学导论》课程中表现优异，善于运用Python与AI工具探索实际问题，小组汇报逻辑严密、表达流畅。希望继续保持批判性思维与探索热情！,陈老师,2026年11月30日
+周子轩,课堂学习态度认真踏实，每次实验作业完成度都很高，在翻转课堂讨论中能积极分享见解并热心帮助小组成员，展现出扎实的数理基础与良好的团队协作精神。,陈老师,2026年11月30日</textarea>
+
+        <div class="insp-header" style="margin-bottom:2px;">
+          <span class="insp-title">点击名单即时预览单张效果</span>
+        </div>
+        <div class="roster-list" id="rosterList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Center Stage -->
+  <section class="canvas-stage">
+    <div id="errorToast" class="toast-error"></div>
+
+    <div class="canvas-scroll" id="canvasBox"></div>
+
+    <div class="canvas-dock">
+      <button type="button" class="dock-btn" onclick="randomizeSeed()" title="重新生成一组手写微扰随机种子">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><circle cx="12" cy="12" r="2"/></svg>
+        换一版笔迹
+      </button>
+
+      <div class="dock-sep"></div>
+
+      <button type="button" class="dock-btn" id="debugDockBtn" onclick="toggleDebugOverlay()" title="显示自动识别到的横线纵坐标、版心边界与基线">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 12h10"/><path d="M7 7h6"/><path d="M7 17h12"/></svg>
+        版心标尺
+      </button>
+
+      <div class="dock-sep"></div>
+
+      <button type="button" class="dock-btn" onclick="adjustZoom(-10)" title="缩小视图">−</button>
+      <span class="zoom-label" id="zoomLabel" onclick="resetZoom()" style="cursor:pointer;" title="点击复位 100%">100%</span>
+      <button type="button" class="dock-btn" onclick="adjustZoom(10)" title="放大视图">+</button>
+
+      <div class="dock-sep"></div>
+      <span style="font-size:11.5px;color:var(--ink-secondary);padding:0 6px;" id="pageCountBadge">1 页</span>
+    </div>
+  </section>
+
+  <!-- Right Column: Precision Inspector -->
+  <aside class="inspector-pane">
+    <!-- 1. Handwriting Font Selector -->
+    <div class="insp-group">
+      <div class="insp-header">
+        <span class="insp-title">手写字帖模板</span>
+        <button type="button" class="text-link" onclick="document.getElementById('customFontInput').click()">+ 本地字体</button>
+        <input type="file" id="customFontInput" accept=".ttf,.otf" class="hidden" onchange="handleFontUpload(event)" />
+      </div>
+      <div class="font-grid" id="fontGallery"></div>
+    </div>
+
+    <!-- 2. Paper Stationery Selector -->
+    <div class="insp-group">
+      <div class="insp-header">
+        <span class="insp-title">信笺纸张样式</span>
+        <button type="button" class="text-link" onclick="resetPaperBounds()">重置版心</button>
+      </div>
+      <div class="paper-grid" id="paperGallery"></div>
+
+      <div class="drop-card" onclick="document.getElementById('paperFileInput').click()">
+        <div class="drop-card-title" id="paperFileName">上传自定义横线纸图片</div>
+        <div class="drop-card-sub">支持 PNG / JPG · 自动识别横线与边距</div>
+        <input type="file" id="paperFileInput" accept="image/*" class="hidden" onchange="handlePaperUpload(event)" />
+      </div>
+
+      <div class="prop-grid-3">
+        <div class="prop-field">
+          <label>横线 Y 列表</label>
+          <input type="text" class="prop-input" id="rulesInput" value="auto" />
+        </div>
+        <div class="prop-field">
+          <label>左界 (px)</label>
+          <input type="number" class="prop-input" id="leftInput" min="0" max="4000" placeholder="自动" />
+        </div>
+        <div class="prop-field">
+          <label>右界 (px)</label>
+          <input type="number" class="prop-input" id="rightInput" min="1" max="4000" placeholder="自动" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Ink Bottle Selector -->
+    <div class="insp-group">
+      <div class="insp-header">
+        <span class="insp-title">墨色选择</span>
+        <span class="ink-name-tag" id="inkNameLabel">松烟碳黑</span>
+      </div>
+      <div class="ink-wells">
+        <div class="ink-well active" style="background:#313131" onclick="setInk('#313131','松烟碳黑',this)"></div>
+        <div class="ink-well" style="background:#1a1a1c" onclick="setInk('#1a1a1c','极黑中性',this)"></div>
+        <div class="ink-well" style="background:#203458" onclick="setInk('#203458','蓝黑钢笔',this)"></div>
+        <div class="ink-well" style="background:#1c4ea8" onclick="setInk('#1c4ea8','群青圆珠',this)"></div>
+        <div class="ink-well" style="background:#b62929" onclick="setInk('#b62929','朱砂批阅',this)"></div>
+        <label class="color-wheel-wrap" title="自选任意墨水颜色">
+          <input type="color" id="inkColor" value="#313131" onchange="onCustomColorPick(this.value)" />
+        </label>
+      </div>
+    </div>
+
+    <!-- 4. Typography & Realism -->
+    <div class="insp-group" style="border-bottom:none;">
+      <div class="insp-header">
+        <span class="insp-title">行气与字法精调</span>
+      </div>
+
+      <label class="control-label" style="display:block;margin-bottom:4px;">着线方式</label>
+      <div class="segmented full" style="margin-bottom:9px;">
+        <button type="button" class="active" id="alignRuleBtn" onclick="setAlignMode('rule')">贴下横线书写</button>
+        <button type="button" id="alignCenterBtn" onclick="setAlignMode('center')">两线正中居中</button>
+      </div>
+
+      <label class="control-label" style="display:block;margin-bottom:4px;">断行策略</label>
+      <div class="segmented full">
+        <button type="button" class="active" id="wrapAutoBtn" onclick="setWrapMode('wrap')">段落自动折行</button>
+        <button type="button" id="wrapManualBtn" onclick="setWrapMode('manual')">按行严格对应</button>
+      </div>
+
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label">字号大小</span>
+          <span class="control-val" id="fontSizeVal">24 px</span>
+        </div>
+        <input type="range" class="studio-range" id="fontSize" min="14" max="44" value="24" oninput="onSliderChange('fontSize','fontSizeVal',' px')" />
+      </div>
+
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label">段首缩进</span>
+          <span class="control-val" id="indentVal">48 px</span>
+        </div>
+        <input type="range" class="studio-range" id="indentSize" min="0" max="120" value="48" oninput="onSliderChange('indentSize','indentVal',' px')" />
+      </div>
+
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label">手写自然微扰</span>
+          <span class="control-val" id="jitterVal">0.95</span>
+        </div>
+        <input type="range" class="studio-range" id="jitterValInput" min="0" max="2.5" step="0.05" value="0.95" oninput="onSliderChange('jitterValInput','jitterVal','')" />
+      </div>
+
+      <div class="prop-grid-2">
+        <div class="prop-field">
+          <label>基线微调 (px)</label>
+          <input type="number" class="prop-input" id="baselineAdjust" min="-30" max="30" value="2" />
+        </div>
+        <div class="prop-field">
+          <label>笔迹种子 (Seed)</label>
+          <input type="number" class="prop-input" id="seedInput" min="0" max="999999" value="42" />
+        </div>
+      </div>
+
+      <label class="toggle-row">
+        <span>保留文稿中的空行</span>
+        <input type="checkbox" id="preserveBlank" onchange="scheduleRender()" />
+      </label>
+    </div>
+  </aside>
+</main>
+
+<script>
+const DEMO_COMMENT = "老师善于运用AI赋能课堂教学创新，组织小组讨论和翻转课堂，鼓励我们主动思考与合作学习。\n老师注重培养数据思维，善于启发我们发现问题、分析问题。平时老师亲切耐心，愿意和我们交流，是一位认真负责、深受本科生喜爱的好老师。";
+
+let workspaceMode = 'single';
+let selectedFontPreset = 'yshi';
+let uploadedFontB64 = null;
+let uploadedFontName = '';
+let selectedPaperPreset = 'red-academy';
+let uploadedPaperB64 = null;
+let alignMode = 'rule';
+let wrapMode = 'wrap';
+let debugLayout = false;
+let latestPages = [];
+let currentZoom = 100;
+let debounceTimer = null;
+let parsedRoster = [];
+let activeRosterIdx = 0;
+let presetsData = { fonts: [], papers: [] };
+
+async function initPresets() {
+  try {
+    const resp = await fetch('/api/presets');
+    if (resp.ok) {
+      presetsData = await resp.json();
+      // Inject @font-face rules so font cards display authentic calligraphy previews
+      const cssRules = presetsData.fonts.map(
+        f => `@font-face { font-family: "preset_${f.key}"; src: url("${f.url}") format("truetype"); font-display: swap; }`
+      ).join('\n');
+      document.getElementById('dynamicFontFaces').textContent = cssRules;
+
+      if (!presetsData.papers.some(p => p.key === selectedPaperPreset) && presetsData.papers.length > 0) {
+        selectedPaperPreset = presetsData.papers[0].key;
+      }
+      renderFontGallery();
+      renderPaperGallery();
+    }
+  } catch (_) {}
+  doRender();
+}
+
+function renderFontGallery() {
+  const box = document.getElementById('fontGallery');
+  box.innerHTML = '';
+  presetsData.fonts.forEach(f => {
+    const active = !uploadedFontB64 && selectedFontPreset === f.key;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'font-card' + (active ? ' active' : '');
+    btn.innerHTML = `
+      <div class="font-meta">
+        <span class="font-title">${escapeHtml(f.name)}</span>
+        <span class="font-sub">${escapeHtml(f.subtitle)}</span>
+      </div>
+      <span class="font-glyph" style="font-family:'preset_${f.key}', var(--font-serif);">墨韵</span>
+    `;
+    btn.onclick = () => {
+      uploadedFontB64 = null;
+      selectedFontPreset = f.key;
+      renderFontGallery();
+      scheduleRender();
+    };
+    box.appendChild(btn);
+  });
+
+  if (uploadedFontB64) {
+    const customBtn = document.createElement('button');
+    customBtn.type = 'button';
+    customBtn.className = 'font-card active';
+    customBtn.innerHTML = `
+      <div class="font-meta">
+        <span class="font-title">${escapeHtml(uploadedFontName)}</span>
+        <span class="font-sub">自定义导入字体</span>
+      </div>
+      <span class="font-glyph">字</span>
+    `;
+    box.appendChild(customBtn);
+  }
+}
+
+function renderPaperGallery() {
+  const box = document.getElementById('paperGallery');
+  box.innerHTML = '';
+  presetsData.papers.forEach(p => {
+    const active = !uploadedPaperB64 && selectedPaperPreset === p.key;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'paper-card' + (active ? ' active' : '');
+
+    const extraMarginLine = p.key === 'campus-note'
+      ? `<div style="position:absolute;left:10px;top:0;bottom:0;width:1px;background:#e08484;"></div>`
+      : '';
+    const headerBarHeight = (p.key === 'red-academy' || p.key === 'warm-ivory') ? '2px' : '1px';
+
+    btn.innerHTML = `
+      <div class="paper-thumb" style="background:${p.swatch_bg};">
+        ${extraMarginLine}
+        <div style="position:absolute;left:5px;right:5px;top:7px;height:${headerBarHeight};background:${p.swatch_line};"></div>
+        <div style="position:absolute;left:5px;right:5px;top:15px;height:1px;background:${p.swatch_line};opacity:0.55;"></div>
+        <div style="position:absolute;left:5px;right:5px;top:22px;height:1px;background:${p.swatch_line};opacity:0.55;"></div>
+        <div style="position:absolute;left:5px;right:5px;top:29px;height:1px;background:${p.swatch_line};opacity:0.55;"></div>
+      </div>
+      <div class="paper-card-name">${escapeHtml(p.name)}</div>
+    `;
+    btn.onclick = () => {
+      uploadedPaperB64 = null;
+      selectedPaperPreset = p.key;
+      document.getElementById('paperFileInput').value = '';
+      document.getElementById('paperFileName').textContent = '上传自定义横线纸图片';
+      // Clear manual left/right overrides so preset optimal margins take effect
+      document.getElementById('leftInput').value = '';
+      document.getElementById('rightInput').value = '';
+      renderPaperGallery();
+      scheduleRender();
+    };
+    box.appendChild(btn);
+  });
+}
+
+function handleFontUpload(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  uploadedFontName = file.name.replace(/\.(ttf|otf)$/i, '');
+  const reader = new FileReader();
+  reader.onload = () => {
+    uploadedFontB64 = reader.result.split(',')[1];
+    renderFontGallery();
+    scheduleRender();
+  };
+  reader.readAsDataURL(file);
+}
+
+function fillDemoContent() {
+  document.getElementById('headerInput').value = '教务评教组：';
+  document.getElementById('commentText').value = DEMO_COMMENT;
+  document.getElementById('sigInput').value = '2024级本科生';
+  document.getElementById('dateInput').value = '2026年11月30日';
+  updateWordStats();
+  scheduleRender();
+}
+
+function updateWordStats() {
+  const raw = document.getElementById('commentText').value;
+  const chars = raw.replace(/\s+/g, '').length;
+  const paras = raw.split(/\r?\n/).filter(l => l.trim().length > 0).length;
+  document.getElementById('wordCountInfo').textContent = `${chars} 字 · ${paras} 段`;
+}
+
+function switchWorkspaceMode(mode) {
+  workspaceMode = mode;
+  document.getElementById('tabSingleBtn').classList.toggle('active', mode === 'single');
+  document.getElementById('tabBatchBtn').classList.toggle('active', mode === 'batch');
+  document.getElementById('singleWriterView').classList.toggle('hidden', mode !== 'single');
+  document.getElementById('batchWriterView').classList.toggle('hidden', mode !== 'batch');
+  document.getElementById('primaryExportLabel').textContent = mode === 'single' ? '导出 PNG' : '打包全部 ZIP';
+
+  if (mode === 'batch') {
+    parseRosterPreview();
+  } else {
+    scheduleRender();
+  }
+}
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseRosterPreview() {
+  const raw = document.getElementById('batchCsvText').value.trim();
+  const listEl = document.getElementById('rosterList');
+  listEl.innerHTML = '';
+  parsedRoster = [];
+  if (!raw) {
+    document.getElementById('rosterCountLabel').textContent = '共 0 人';
+    return;
+  }
+
+  const rows = raw.split(/\r?\n/).filter(r => r.trim());
+  if (rows.length >= 2) {
+    const headers = parseCsvLine(rows[0]).map(h => h.toLowerCase());
+    const idxName = headers.findIndex(h => ['name','姓名','student','学生'].includes(h));
+    const idxComment = headers.findIndex(h => ['comment','评语','text','content','正文'].includes(h));
+    const idxSig = headers.findIndex(h => ['signature','落款','署名','teacher','老师'].includes(h));
+    const idxDate = headers.findIndex(h => ['date','日期','time'].includes(h));
+
+    for (let i = 1; i < rows.length; i++) {
+      const cols = parseCsvLine(rows[i]);
+      const comment = idxComment >= 0 ? (cols[idxComment] || '') : '';
+      if (!comment) continue;
+      parsedRoster.push({
+        name: idxName >= 0 ? (cols[idxName] || `第${i}位`) : `第${i}位`,
+        comment,
+        signature: idxSig >= 0 ? (cols[idxSig] || '') : '',
+        date: idxDate >= 0 ? (cols[idxDate] || '') : '',
+      });
+    }
+  }
+
+  document.getElementById('rosterCountLabel').textContent = `共 ${parsedRoster.length} 人`;
+  if (activeRosterIdx >= parsedRoster.length) activeRosterIdx = 0;
+
+  parsedRoster.forEach((item, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'roster-item' + (idx === activeRosterIdx ? ' active' : '');
+    btn.innerHTML = `<span class="roster-name">${escapeHtml(item.name)}</span><span class="roster-snippet">${escapeHtml(item.comment)}</span>`;
+    btn.onclick = () => {
+      activeRosterIdx = idx;
+      parseRosterPreview();
+      scheduleRender();
+    };
+    listEl.appendChild(btn);
+  });
+
+  scheduleRender();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function onSliderChange(srcId, dstId, unit) {
+  document.getElementById(dstId).textContent = document.getElementById(srcId).value + unit;
+  scheduleRender();
+}
+
+function setAlignMode(mode) {
+  alignMode = mode;
+  document.getElementById('alignRuleBtn').classList.toggle('active', mode === 'rule');
+  document.getElementById('alignCenterBtn').classList.toggle('active', mode === 'center');
+  scheduleRender();
+}
+
+function setWrapMode(mode) {
+  wrapMode = mode;
+  document.getElementById('wrapAutoBtn').classList.toggle('active', mode === 'wrap');
+  document.getElementById('wrapManualBtn').classList.toggle('active', mode === 'manual');
+  scheduleRender();
+}
+
+function toggleDebugOverlay() {
+  debugLayout = !debugLayout;
+  document.getElementById('debugDockBtn').classList.toggle('active', debugLayout);
+  scheduleRender();
+}
+
+function adjustZoom(delta) {
+  currentZoom = Math.max(50, Math.min(160, currentZoom + delta));
+  applyZoomToImages();
+}
+
+function resetZoom() {
+  currentZoom = 100;
+  applyZoomToImages();
+}
+
+function applyZoomToImages() {
+  document.getElementById('zoomLabel').textContent = `${currentZoom}%`;
+  document.querySelectorAll('#canvasBox img.paper-frame').forEach(img => {
+    const baseW = Number(img.dataset.baseWidth || 596);
+    img.style.width = `${Math.round(baseW * (currentZoom / 100))}px`;
+  });
+}
+
+function hexToRgb(hex) {
+  const v = parseInt(hex.replace('#', ''), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+function setInk(hex, label, el) {
+  document.querySelectorAll('.ink-well').forEach(w => w.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.getElementById('inkColor').value = hex;
+  document.getElementById('inkNameLabel').textContent = label;
+  scheduleRender();
+}
+
+function onCustomColorPick(hex) {
+  document.querySelectorAll('.ink-well').forEach(w => w.classList.remove('active'));
+  document.getElementById('inkNameLabel').textContent = hex.toUpperCase();
+  scheduleRender();
+}
+
+function randomizeSeed() {
+  document.getElementById('seedInput').value = Math.floor(Math.random() * 90000) + 1000;
+  if (parseFloat(document.getElementById('jitterValInput').value) === 0) {
+    document.getElementById('jitterValInput').value = '0.95';
+    document.getElementById('jitterVal').textContent = '0.95';
+  }
+  scheduleRender();
+}
+
+function resetPaperBounds() {
+  document.getElementById('rulesInput').value = 'auto';
+  document.getElementById('leftInput').value = '';
+  document.getElementById('rightInput').value = '';
+  document.getElementById('paperFileInput').value = '';
+  document.getElementById('paperFileName').textContent = '上传自定义横线纸图片';
+  uploadedPaperB64 = null;
+  renderPaperGallery();
+  scheduleRender();
+}
+
+function handlePaperUpload(ev) {
+  const file = ev.target.files[0];
+  if (!file) { resetPaperBounds(); return; }
+  document.getElementById('paperFileName').textContent = `已选：${file.name}`;
+  const reader = new FileReader();
+  reader.onload = () => {
+    uploadedPaperB64 = reader.result.split(',')[1];
+    document.getElementById('leftInput').value = '';
+    document.getElementById('rightInput').value = '';
+    renderPaperGallery();
+    scheduleRender();
+  };
+  reader.readAsDataURL(file);
+}
+
+function loadCsvFile(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('batchCsvText').value = reader.result;
+    activeRosterIdx = 0;
+    parseRosterPreview();
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function parseOptionalInt(id) {
+  const raw = document.getElementById(id).value.trim();
+  if (raw === '') return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? Math.trunc(num) : null;
+}
+
+function collectPayload() {
+  const baseAdj = parseOptionalInt('baselineAdjust');
+  const seedVal = parseOptionalInt('seedInput');
+
+  let text = document.getElementById('commentText').value;
+  let header = document.getElementById('headerInput').value;
+  let signature = document.getElementById('sigInput').value;
+  let date = document.getElementById('dateInput').value;
+
+  if (workspaceMode === 'batch' && parsedRoster[activeRosterIdx]) {
+    const item = parsedRoster[activeRosterIdx];
+    text = item.comment;
+    header = item.name ? `${item.name}同学：` : '';
+    signature = item.signature;
+    date = item.date;
+  }
+
+  return {
+    text,
+    header,
+    signature,
+    date,
+    font_preset: selectedFontPreset,
+    font_base64: uploadedFontB64,
+    paper_preset: selectedPaperPreset,
+    paper_base64: uploadedPaperB64,
+    rules: document.getElementById('rulesInput').value.trim() || 'auto',
+    left: parseOptionalInt('leftInput'),
+    right: parseOptionalInt('rightInput'),
+    align_mode: alignMode,
+    wrap_mode: wrapMode,
+    font_size: parseInt(document.getElementById('fontSize').value, 10) || 24,
+    first_line_indent: parseInt(document.getElementById('indentSize').value, 10) || 0,
+    jitter: parseFloat(document.getElementById('jitterValInput').value) || 0,
+    baseline_adjust: baseAdj === null ? 2 : baseAdj,
+    seed: seedVal === null ? 42 : seedVal,
+    ink: hexToRgb(document.getElementById('inkColor').value),
+    debug_layout: debugLayout,
+    preserve_blank_lines: document.getElementById('preserveBlank').checked,
+  };
+}
+
+function scheduleRender() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(doRender, 130);
+}
+
+async function doRender() {
+  const dot = document.getElementById('statusDot');
+  const toast = document.getElementById('errorToast');
+  dot.classList.add('busy');
+
+  try {
+    const resp = await fetch('/api/render', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(collectPayload()),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || '排版渲染失败');
+
+    toast.style.display = 'none';
+    latestPages = data.pages || [];
+    const det = data.detected;
+    document.getElementById('paperSpecLabel').textContent =
+      `${det.width} × ${det.height} · ${det.band_count} 行 · 版心 ${det.left}–${det.right}`;
+    document.getElementById('pageCountBadge').textContent = `${latestPages.length} 页`;
+
+    const box = document.getElementById('canvasBox');
+    const existingImgs = box.querySelectorAll('img.paper-frame');
+    if (existingImgs.length === latestPages.length) {
+      latestPages.forEach((src, i) => {
+        existingImgs[i].src = src;
+        existingImgs[i].dataset.baseWidth = det.width;
+      });
+    } else {
+      box.innerHTML = '';
+      latestPages.forEach((src, i) => {
+        const img = document.createElement('img');
+        img.className = 'paper-frame';
+        img.src = src;
+        img.alt = `第 ${i + 1} 页信笺`;
+        img.dataset.baseWidth = det.width;
+        box.appendChild(img);
+      });
+    }
+    applyZoomToImages();
+  } catch (err) {
+    toast.textContent = err.message;
+    toast.style.display = 'block';
+  } finally {
+    dot.classList.remove('busy');
+  }
+}
+
+function handlePrimaryExport() {
+  if (workspaceMode === 'batch') {
+    downloadBatchZip();
+  } else {
+    downloadCurrentImages();
+  }
+}
+
+function downloadCurrentImages() {
+  latestPages.forEach((dataUrl, i) => {
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = latestPages.length === 1 ? 'handwritten_comment.png' : `handwritten_comment_p${i + 1}.png`;
+    a.click();
+  });
+}
+
+async function downloadBatchZip() {
+  const dot = document.getElementById('statusDot');
+  const toast = document.getElementById('errorToast');
+  dot.classList.add('busy');
+  try {
+    const payload = collectPayload();
+    payload.csv_text = document.getElementById('batchCsvText').value;
+    const resp = await fetch('/api/batch-zip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) {
+      const errData = await resp.json();
+      throw new Error(errData.error || '批量导出失败');
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'handwritten_comments.zip';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.style.display = 'none';
+  } catch (err) {
+    toast.textContent = err.message;
+    toast.style.display = 'block';
+  } finally {
+    dot.classList.remove('busy');
+  }
+}
+
+document.getElementById('headerInput').value = '林晓涵同学：';
+document.getElementById('commentText').value = DEMO_COMMENT;
+document.getElementById('sigInput').value = '陈老师';
+document.getElementById('dateInput').value = '2026年11月30日';
+updateWordStats();
+
+document.getElementById('commentText').addEventListener('input', () => {
+  updateWordStats();
+  scheduleRender();
+});
+
+['headerInput','sigInput','dateInput','rulesInput','leftInput','rightInput','baselineAdjust','seedInput']
+  .forEach(id => document.getElementById(id).addEventListener('input', scheduleRender));
+
+document.querySelectorAll('input[type="number"]').forEach(el => {
+  el.addEventListener('wheel', () => {
+    if (document.activeElement === el) el.blur();
+  }, { passive: true });
+});
+
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    handlePrimaryExport();
+  }
+});
+
+initPresets();
+</script>
+</body>
+</html>

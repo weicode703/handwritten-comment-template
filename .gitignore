@@ -1,6 +1,11 @@
 __pycache__/
 *.py[cod]
+*.egg-info/
+build/
+dist/
 .venv/
+.pytest_cache/
+.idea/
+.vscode/
 output/*.png
-edit_handwriting.py
-write_comment.py
+output/batch/

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "handwritten-comment-template"
+version = "0.2.0"
+description = "Render natural handwritten Chinese comments on ruled paper with auto rule detection, Kinsoku wrapping, realism jitter, batch CSV export, and interactive Web Studio."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = [
+    "Pillow>=10.0,<13",
+]
+
+[project.scripts]
+handwrite-comment = "handwritten_comment.cli:main"
+handwrite-comment-web = "handwritten_comment.web:serve_web_studio"
+
+[tool.setuptools.packages.find]
+include = ["handwritten_comment*"]
+
+[tool.setuptools.package-data]
+handwritten_comment = ["*.html"]
